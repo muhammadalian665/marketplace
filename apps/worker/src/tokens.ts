@@ -1,0 +1,3 @@
+export const PRISMA = Symbol("PRISMA");
+export const CONFIG = Symbol("CONFIG");
+export const OUTBOX_HANDLERS = Symbol("OUTBOX_HANDLERS");
