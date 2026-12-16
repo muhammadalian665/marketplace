@@ -40,6 +40,10 @@ export interface IdentityUnitOfWork {
   insertUser(user: NewUserRecord): Promise<void>;
   insertEmailVerificationToken(t: { id: string; userId: string; tokenHash: string; expiresAt: Date }): Promise<void>;
   emit(events: OutgoingEvent[]): Promise<void>;
+  /** Locks the token row for the rest of the transaction. */
+  findEmailVerificationToken(tokenHash: string): Promise<{ id: string; userId: string; expiresAt: Date; usedAt: Date | null } | null>;
+  markEmailVerificationTokenUsed(id: string, at: Date): Promise<void>;
+  markEmailVerified(userId: string, at: Date): Promise<void>;
 }
 
 export interface IdentityStore {

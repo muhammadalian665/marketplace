@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
+import { SecretBox } from "@ibm/platform";
 import { createApp } from "./app.js";
 import { testConfig, testDb } from "./testing.js";
 
@@ -48,5 +49,14 @@ run("POST /api/v1/auth/register", () => {
     for (let i = 0; i < 6; i++) codes.push((await post({ email: "bad" }, other)).statusCode);
     expect(codes.slice(0, 5)).toEqual([422, 422, 422, 422, 422]);
     expect(codes[5]).toBe(429);
+  });
+
+  it("verifies the email with the emailed token, once (FR-AUTH-02)", async () => {
+    const user = await db.user.findUniqueOrThrow({ where: { email } });
+    const ev = await db.outboxEvent.findFirstOrThrow({ where: { aggregateId: user.id, type: "identity.email-verification-requested" } });
+    const raw = new SecretBox(testConfig.SESSION_SECRET).open((ev.payload as { sealedToken: string }).sealedToken);
+    const verify = (token: string) => app.inject({ method: "POST", url: "/api/v1/auth/verify-email", headers: { origin }, payload: { token } });
+    expect((await verify(raw)).statusCode).toBe(204);
+    expect((await verify(raw)).statusCode).toBe(422);
   });
 });

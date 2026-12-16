@@ -2,8 +2,12 @@ import { Body, Controller, HttpCode, Inject, Post, Req } from "@nestjs/common";
 import { z } from "zod";
 import { parseInput, RATE_LIMITER, RATE_LIMITS, type RateLimiter } from "@ibm/platform";
 import { RegisterUser } from "../application/register-user.js";
+import { VerifyEmail } from "../application/verify-email.js";
 
 export const REGISTER_USER = Symbol.for("ibm.identity.RegisterUser");
+export const VERIFY_EMAIL = Symbol.for("ibm.identity.VerifyEmail");
+
+const verifySchema = z.object({ token: z.string().min(1).max(200) }).strict();
 
 const registerSchema = z
   .object({
@@ -20,6 +24,7 @@ const registerSchema = z
 export class IdentityController {
   constructor(
     @Inject(REGISTER_USER) private readonly registerUser: RegisterUser,
+    @Inject(VERIFY_EMAIL) private readonly verifyEmail: VerifyEmail,
     @Inject(RATE_LIMITER) private readonly limiter: RateLimiter,
   ) {}
 
@@ -31,5 +36,13 @@ export class IdentityController {
     const input = parseInput(registerSchema, body);
     const { userId } = await this.registerUser.execute(input);
     return { userId, emailVerificationRequired: true };
+  }
+
+  /** POST /auth/verify-email: confirm email token (FR-AUTH-02). */
+  @Post("verify-email")
+  @HttpCode(204)
+  async verify(@Body() body: unknown): Promise<void> {
+    const { token } = parseInput(verifySchema, body);
+    await this.verifyEmail.execute(token);
   }
 }

@@ -23,6 +23,21 @@ class PrismaIdentityUnitOfWork implements IdentityUnitOfWork {
     await this.tx.emailVerificationToken.create({ data: t });
   }
 
+  async findEmailVerificationToken(tokenHash: string) {
+    const rows = await this.tx.$queryRaw<{ id: string; user_id: string; expires_at: Date; used_at: Date | null }[]>`
+      SELECT id, user_id, expires_at, used_at FROM email_verification_tokens WHERE token_hash = ${tokenHash} FOR UPDATE`;
+    const r = rows[0];
+    return r ? { id: r.id, userId: r.user_id, expiresAt: r.expires_at, usedAt: r.used_at } : null;
+  }
+
+  async markEmailVerificationTokenUsed(id: string, at: Date): Promise<void> {
+    await this.tx.emailVerificationToken.update({ where: { id }, data: { usedAt: at } });
+  }
+
+  async markEmailVerified(userId: string, at: Date): Promise<void> {
+    await this.tx.user.updateMany({ where: { id: userId, emailVerifiedAt: null }, data: { emailVerifiedAt: at } });
+  }
+
   async emit(events: OutgoingEvent[]): Promise<void> {
     await writeOutbox(this.tx, events);
   }
