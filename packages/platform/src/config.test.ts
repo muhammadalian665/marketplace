@@ -13,6 +13,10 @@ describe("loadConfig", () => {
     expect(() => loadConfig({ ...base, SESSION_SECRET: "tooshort-secret" })).toThrow(/SESSION_SECRET/);
     expect(() => loadConfig({ ...base, SESSION_SECRET: "tooshort-secret" })).not.toThrow(/tooshort-secret/);
   });
+  it("refuses the local moderation provider outside local and test (D-36)", () => {
+    expect(() => loadConfig({ ...base, APP_ENV: "staging" })).toThrow(/MODERATION_PROVIDER/);
+    expect(() => loadConfig({ ...base, APP_ENV: "staging", MODERATION_PROVIDER: "rekognition" })).toThrow(/AWS_REKOGNITION/);
+  });
   it("requires provider credentials in production", () => {
     expect(() => loadConfig({ ...base, APP_ENV: "production" })).toThrow(/POSTMARK_TOKEN/);
   });

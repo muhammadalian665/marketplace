@@ -13,6 +13,12 @@ const schema = z.object({
   SPACES_BUCKET_PREFIX: z.string().regex(/^[a-z0-9-]*$/).default(""),
   PUBLIC_MEDIA_BASE_URL: z.string().url(),
   SESSION_SECRET: z.string().min(32, "SESSION_SECRET must be at least 32 characters"),
+  MODERATION_PROVIDER: z.enum(["rekognition", "local"]).default("local"),
+  AWS_REKOGNITION_REGION: z.string().default("eu-west-2"),
+  AWS_REKOGNITION_ACCESS_KEY_ID: z.string().optional(),
+  AWS_REKOGNITION_SECRET_ACCESS_KEY: z.string().optional(),
+  MODERATION_REJECT_CONFIDENCE: z.coerce.number().min(0).max(100).default(90),
+  MODERATION_REVIEW_CONFIDENCE: z.coerce.number().min(0).max(100).default(50),
   POSTMARK_TOKEN: z.string().optional(),
   OXR_APP_ID: z.string().optional(),
   SENTRY_DSN: z.string().optional(),
@@ -31,5 +37,13 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     for (const key of ["POSTMARK_TOKEN", "OXR_APP_ID", "SENTRY_DSN"] as const)
       if (!result.data[key]) throw new Error(`Invalid configuration: ${key} is required in production`);
   }
-  return result.data;
+  const c = result.data;
+  if (c.MODERATION_REVIEW_CONFIDENCE > c.MODERATION_REJECT_CONFIDENCE)
+    throw new Error("Invalid configuration: MODERATION_REVIEW_CONFIDENCE must not exceed MODERATION_REJECT_CONFIDENCE");
+  // Never publish unscreened images outside local development (D-36).
+  if (c.APP_ENV !== "local" && c.APP_ENV !== "test" && c.MODERATION_PROVIDER !== "rekognition")
+    throw new Error("Invalid configuration: MODERATION_PROVIDER must be rekognition outside local and test");
+  if (c.MODERATION_PROVIDER === "rekognition" && (!c.AWS_REKOGNITION_ACCESS_KEY_ID || !c.AWS_REKOGNITION_SECRET_ACCESS_KEY))
+    throw new Error("Invalid configuration: AWS_REKOGNITION_ACCESS_KEY_ID and AWS_REKOGNITION_SECRET_ACCESS_KEY are required");
+  return c;
 }

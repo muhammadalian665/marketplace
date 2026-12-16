@@ -320,6 +320,9 @@ importers:
 
   packages/modules:
     dependencies:
+      '@aws-sdk/client-rekognition':
+        specifier: ^3.1190.0
+        version: 3.1190.0
       '@ibm/db':
         specifier: workspace:*
         version: link:../db
@@ -405,6 +408,10 @@ packages:
 
   '@aws-sdk/checksums@3.1002.10':
     resolution: {integrity: sha512-AIjpFxaRHjfiRFWpGUWiz6sssKaP0FR0Ehfkldf0xFaETvuhW/9cGN2x10wJfgiABLu8Evt9w8v/xMZe1uYLtQ==}
+    engines: {node: '>=20.0.0'}
+
+  '@aws-sdk/client-rekognition@3.1190.0':
+    resolution: {integrity: sha512-W7yaFl2o6znQxQpHfrHlqlWH2vwCBjhLwxkZqFDgC04l0GEZxaXDL7hXoqMRpLqMaiJvaj5FAFuDBpFDa8xngw==}
     engines: {node: '>=20.0.0'}
 
   '@aws-sdk/client-s3@3.1190.0':
@@ -2773,6 +2780,17 @@ snapshots:
       '@aws-sdk/core': 3.982.0
       '@aws-sdk/types': 3.975.2
       '@smithy/core': 3.43.0
+      '@smithy/types': 4.21.0
+      tslib: 2.9.1
+
+  '@aws-sdk/client-rekognition@3.1190.0':
+    dependencies:
+      '@aws-sdk/core': 3.982.0
+      '@aws-sdk/credential-provider-node': 3.973.0
+      '@aws-sdk/types': 3.975.2
+      '@smithy/core': 3.43.0
+      '@smithy/fetch-http-handler': 5.8.1
+      '@smithy/node-http-handler': 4.14.2
       '@smithy/types': 4.21.0
       tslib: 2.9.1
 

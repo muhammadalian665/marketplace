@@ -8,6 +8,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@aws-sdk/client-rekognition": "^3.1190.0",
     "@ibm/db": "workspace:*",
     "@ibm/platform": "workspace:*",
     "@ibm/shared": "workspace:*",

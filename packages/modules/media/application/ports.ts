@@ -51,3 +51,14 @@ export interface ImageProcessor {
   /** Re-encodes without metadata; the first variant is the one sent for screening. */
   variants(file: Buffer, opts: { watermarkText?: string }): Promise<EncodedVariant[]>;
 }
+
+export interface ScreeningResult {
+  verdict: import("../domain/media-asset.js").ScreeningVerdict;
+  /** Provider labels kept for admin review and appeals (D-36). */
+  labels: { name: string; parent: string | null; confidence: number }[];
+}
+
+/** Image moderation provider behind a replaceable port (D-36, ADR-012). */
+export interface ImageModerationPort {
+  screen(image: Buffer): Promise<ScreeningResult>;
+}
