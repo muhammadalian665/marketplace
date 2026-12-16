@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Divider } from "@astryxdesign/core/Divider";
-import { HStack, VStack } from "@astryxdesign/core/Layout";
+import { VStack } from "@astryxdesign/core/Layout";
 import { Link } from "@astryxdesign/core/Link";
 import { ArrowLeft } from "lucide-react";
 import { Icon } from "@astryxdesign/core/Icon";
@@ -42,7 +42,7 @@ export default function NewProjectPage() {
   return (
     <VStack gap={6}>
       <VStack gap={1}>
-        <HStack gap={1} vAlign="center"><Icon icon={ArrowLeft} size="sm" color="accent" /><Link href="/my-projects">My book projects</Link></HStack>
+        <Link href="/my-projects"><Icon icon={ArrowLeft} size="sm" /> My book projects</Link>
         <Heading level={1}>Start a new book</Heading>
         <Text color="secondary">This is saved as a draft. Nobody else sees it until you publish.</Text>
       </VStack>
