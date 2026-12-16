@@ -1,7 +1,7 @@
 import type { PrismaClient, Tx } from "@ibm/db";
 import { money, RuleViolationError, isCurrency, type Money } from "@ibm/shared";
 import type { IllustratorProfileState } from "../domain/illustrator-profile.js";
-import type { AuthorProfileData, ProfilesStore } from "../application/ports.js";
+import type { AuthorProfileData, PortfolioItemRecord, ProfilesStore } from "../application/ports.js";
 
 type Db = PrismaClient | Tx;
 
@@ -65,6 +65,33 @@ export class PrismaProfilesStore implements ProfilesStore {
     if (s.styleIds.length) await this.db.illustratorStyle.createMany({ data: s.styleIds.map((styleId) => ({ illustratorId: userId, styleId })) });
     if (s.genreIds.length) await this.db.illustratorGenre.createMany({ data: s.genreIds.map((genreId) => ({ illustratorId: userId, genreId })) });
     if (s.ageGroupIds.length) await this.db.illustratorAgeGroup.createMany({ data: s.ageGroupIds.map((ageGroupId) => ({ illustratorId: userId, ageGroupId })) });
+  }
+
+  async listPortfolio(userId: string): Promise<PortfolioItemRecord[]> {
+    return this.db.portfolioItem.findMany({
+      where: { illustratorId: userId }, orderBy: { position: "asc" },
+      select: { id: true, mediaAssetId: true, position: true, caption: true },
+    });
+  }
+
+  async insertPortfolioItem(item: PortfolioItemRecord & { illustratorId: string }): Promise<void> {
+    await this.db.portfolioItem.create({ data: item });
+  }
+
+  async updatePortfolioCaption(userId: string, itemId: string, caption: string | null): Promise<boolean> {
+    return (await this.db.portfolioItem.updateMany({ where: { id: itemId, illustratorId: userId }, data: { caption } })).count === 1;
+  }
+
+  async setPortfolioPositions(userId: string, orderedIds: readonly string[]): Promise<void> {
+    for (const [position, id] of orderedIds.entries())
+      await this.db.portfolioItem.updateMany({ where: { id, illustratorId: userId }, data: { position } });
+  }
+
+  async deletePortfolioItem(userId: string, itemId: string): Promise<{ mediaAssetId: string } | null> {
+    const item = await this.db.portfolioItem.findFirst({ where: { id: itemId, illustratorId: userId }, select: { mediaAssetId: true } });
+    if (!item) return null;
+    await this.db.portfolioItem.delete({ where: { id: itemId } });
+    return item;
   }
 
   transaction<T>(fn: (store: ProfilesStore) => Promise<T>): Promise<T> {

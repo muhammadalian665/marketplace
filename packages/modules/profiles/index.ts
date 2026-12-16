@@ -3,4 +3,5 @@ export * from "./domain/country.js";
 export * from "./application/ports.js";
 export * from "./application/author-profiles.js";
 export * from "./application/illustrator-profiles.js";
+export * from "./application/portfolio.js";
 export { ProfilesModule } from "./infrastructure/profiles.module.js";
