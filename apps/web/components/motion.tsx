@@ -39,3 +39,18 @@ export function Reveal({ children, delay = 0, distance = 28 }: { children: React
 
   return <VStack ref={ref}>{children}</VStack>;
 }
+
+/** Lifts and tilts a little under the pointer, then settles back: for cards you can pick up. */
+export function Lift({ children, tilt = -1.2 }: { children: ReactNode; tilt?: number }) {
+  const ref = useRef<HTMLElement | null>(null);
+  const animator = useAnimator(ref);
+  return (
+    <VStack
+      ref={ref}
+      onPointerEnter={() => void animator.animate({ y: -8, rotate: tilt, scale: 1.02 })}
+      onPointerLeave={() => void animator.animate({ y: 0, rotate: 0, scale: 1 })}
+    >
+      {children}
+    </VStack>
+  );
+}
