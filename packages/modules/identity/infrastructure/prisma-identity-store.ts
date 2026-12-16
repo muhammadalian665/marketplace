@@ -1,7 +1,7 @@
 import { Prisma, type PrismaClient, type Tx } from "@ibm/db";
 import { writeOutbox } from "@ibm/platform";
 import { EmailTakenError } from "../application/errors.js";
-import type { IdentityStore, IdentityUnitOfWork, NewUserRecord, OutgoingEvent } from "../application/ports.js";
+import type { IdentityStore, IdentityUnitOfWork, NewSessionRecord, NewUserRecord, OutgoingEvent, SignInUser } from "../application/ports.js";
 
 class PrismaIdentityUnitOfWork implements IdentityUnitOfWork {
   constructor(private readonly tx: Tx) {}
@@ -36,6 +36,22 @@ class PrismaIdentityUnitOfWork implements IdentityUnitOfWork {
 
   async markEmailVerified(userId: string, at: Date): Promise<void> {
     await this.tx.user.updateMany({ where: { id: userId, emailVerifiedAt: null }, data: { emailVerifiedAt: at } });
+  }
+
+  async findUserForSignIn(email: string): Promise<SignInUser | null> {
+    return this.tx.user.findUnique({ where: { email }, select: { id: true, passwordHash: true, role: true, status: true } });
+  }
+
+  async reactivate(userId: string): Promise<void> {
+    await this.tx.user.updateMany({ where: { id: userId, status: "DEACTIVATED" }, data: { status: "ACTIVE" } });
+  }
+
+  async insertSession(s: NewSessionRecord): Promise<void> {
+    await this.tx.session.create({ data: s });
+  }
+
+  async revokeSession(tokenHash: string, at: Date): Promise<void> {
+    await this.tx.session.updateMany({ where: { tokenHash, revokedAt: null }, data: { revokedAt: at } });
   }
 
   async emit(events: OutgoingEvent[]): Promise<void> {

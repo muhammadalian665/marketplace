@@ -1,7 +1,7 @@
 /** Domain errors map to RFC 9457 problems at the HTTP edge (SAD section 21). */
 export abstract class DomainError extends Error {
   abstract readonly type: string;
-  abstract readonly status: 404 | 409 | 422 | 429;
+  abstract readonly status: 401 | 403 | 404 | 409 | 422 | 429;
 }
 export class IllegalTransitionError extends DomainError {
   readonly type = "illegal-transition";

@@ -44,6 +44,45 @@ export interface IdentityUnitOfWork {
   findEmailVerificationToken(tokenHash: string): Promise<{ id: string; userId: string; expiresAt: Date; usedAt: Date | null } | null>;
   markEmailVerificationTokenUsed(id: string, at: Date): Promise<void>;
   markEmailVerified(userId: string, at: Date): Promise<void>;
+  findUserForSignIn(email: string): Promise<SignInUser | null>;
+  reactivate(userId: string): Promise<void>;
+  insertSession(s: NewSessionRecord): Promise<void>;
+  revokeSession(tokenHash: string, at: Date): Promise<void>;
+}
+
+export type AccountStatus = "ACTIVE" | "SUSPENDED" | "DEACTIVATED" | "PENDING_DELETION" | "DELETED";
+
+export interface SignInUser {
+  id: string;
+  passwordHash: string;
+  role: "AUTHOR" | "ILLUSTRATOR" | "ADMINISTRATOR";
+  status: AccountStatus;
+}
+
+export interface NewSessionRecord {
+  id: string;
+  userId: string;
+  tokenHash: string;
+  mfaVerified: boolean;
+  userAgent: string | null;
+  ipAddress: string | null;
+  lastSeenAt: Date;
+  idleExpiresAt: Date;
+  absoluteExpiresAt: Date;
+}
+
+/**
+ * Answers whether a PENDING_DELETION account came from a legitimate erasure request
+ * (sign-in blocked) or a voluntarily scheduled deletion (sign-in allowed, D-89).
+ * Implemented by the Privacy module.
+ */
+export interface DeletionStatusPort {
+  isErasureRequest(userId: string): Promise<boolean>;
+}
+
+/** Limits on sign-in attempts per account and per IP (SAD section 15). */
+export interface AttemptLimiter {
+  signInAttempt(emailKey: string, ip: string): Promise<void>;
 }
 
 export interface IdentityStore {
