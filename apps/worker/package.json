@@ -4,11 +4,11 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "tsx watch src/main.ts",
-    "start": "tsx src/main.ts",
+    "dev": "tsx watch --tsconfig ../../tsconfig.base.json src/main.ts",
+    "start": "tsx --tsconfig ../../tsconfig.base.json src/main.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "migrate:pgboss": "tsx scripts/migrate-pgboss.ts"
+    "migrate:pgboss": "tsx --tsconfig ../../tsconfig.base.json scripts/migrate-pgboss.ts"
   },
   "dependencies": {
     "@ibm/db": "workspace:*",
