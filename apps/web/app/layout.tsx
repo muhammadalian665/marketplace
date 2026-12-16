@@ -6,11 +6,11 @@ import { Providers } from "@/components/providers";
 import "@astryxdesign/core/reset.css";
 import "@astryxdesign/core/astryx.css";
 import { Theme } from "@astryxdesign/core/theme";
-import { showcaseTheme } from "@/themes/showcase/showcase";
-import "@/themes/showcase/showcase.css";
-// Self-hosted fonts for the Showcase theme: no request to a third-party font server.
-import "@fontsource-variable/bricolage-grotesque/index.css";
-import "@fontsource-variable/inter/index.css";
+import { storybookTheme } from "@/themes/storybook/storybook";
+import "@/themes/storybook/storybook.css";
+// Self-hosted fonts for the Storybook theme: no request to a third-party font server.
+import "@fontsource-variable/fraunces/opsz.css";
+import "@fontsource-variable/nunito/index.css";
 
 export const metadata: Metadata = {
   title: { default: "Illustrated Book Marketplace", template: "%s · Illustrated Book Marketplace" },
@@ -21,7 +21,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en-GB">
       <body>
-        <Theme theme={showcaseTheme} mode="dark">
+        <Theme theme={storybookTheme} mode="light">
         <Providers>
           <AppShell
             height="fill"
