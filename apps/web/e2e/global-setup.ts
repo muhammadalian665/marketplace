@@ -1,4 +1,6 @@
+import { execSync } from "node:child_process";
 import pg from "pg";
+import { e2eEnv } from "./env";
 
 /**
  * Every e2e request reaches the API from one local address, so the per-IP registration
@@ -12,4 +14,10 @@ export default async function globalSetup(): Promise<void> {
   await client.connect();
   await client.query(`DELETE FROM rate_limit_counters WHERE bucket LIKE 'register:%' OR bucket LIKE 'signin:%'`);
   await client.end();
+
+  // Browsers upload straight to storage; allow both the dev (3000) and e2e (3100) origins.
+  execSync("pnpm --filter @ibm/worker setup:storage", {
+    stdio: "inherit",
+    env: { ...process.env, ...e2eEnv, STORAGE_CORS_ORIGINS: "http://localhost:3000,http://localhost:3100" },
+  });
 }

@@ -1,22 +1,11 @@
 import { defineConfig, devices } from "@playwright/test";
+import { e2eEnv } from "./e2e/env";
 
 /**
  * End-to-end journeys (SAD 23) against a real API and the production web build.
  * Needs PostgreSQL and storage from infra/docker-compose.yml, with migrations applied.
  */
-const env = {
-  APP_ENV: "test",
-  PUBLIC_WEB_URL: "http://localhost:3100",
-  API_URL: "http://localhost:4100",
-  DATABASE_URL: process.env.DATABASE_URL ?? "postgresql://app:app@localhost:5432/marketplace",
-  SPACES_ENDPOINT: "http://localhost:8333",
-  SPACES_KEY: "local-access-key",
-  SPACES_SECRET: "local-secret-key",
-  SPACES_BUCKET_PREFIX: "ibm-local-",
-  PUBLIC_MEDIA_BASE_URL: "http://localhost:8333/ibm-local-public-media",
-  SESSION_SECRET: "e2e-session-secret-of-at-least-32-chars",
-  MODERATION_PROVIDER: "local",
-};
+const env = e2eEnv;
 
 export default defineConfig({
   testDir: "e2e",
@@ -31,6 +20,14 @@ export default defineConfig({
       command: "pnpm --filter @ibm/api start",
       url: "http://localhost:4100/healthz",
       env: { ...env, PORT: "4100" },
+      timeout: 120_000,
+      reuseExistingServer: false,
+    },
+    {
+      // Processes uploaded images (SDD 10.1); it has no HTTP port, so wait for its start-up log.
+      command: "pnpm --filter @ibm/worker start",
+      env,
+      wait: { stdout: /WorkerModule dependencies initialized/ },
       timeout: 120_000,
       reuseExistingServer: false,
     },
