@@ -2,6 +2,9 @@ packages:
   - "apps/*"
   - "packages/*"
 allowBuilds:
+  # Astryx postinstall only prints an "astryx init" hint; nothing to build.
+  "@astryxdesign/cli": false
+  "@astryxdesign/core": false
   "@prisma/client": true
   "@prisma/engines": true
   esbuild: true
