@@ -3,13 +3,16 @@ import { Suspense } from "react";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { Grid } from "@astryxdesign/core/Grid";
-import { HStack, StackItem, VStack } from "@astryxdesign/core/Layout";
+import { HStack, VStack } from "@astryxdesign/core/Layout";
 import { Link } from "@astryxdesign/core/Link";
 import { Heading, Text } from "@astryxdesign/core/Text";
 import { Token } from "@astryxdesign/core/Token";
 import { formatMoney, type ProjectTeaser, type ReferenceItem } from "@/lib/api";
 import { serverGet } from "@/lib/server-api";
 import { ProjectFilters } from "@/components/project-filters";
+import { BookCover } from "@/components/book-cover";
+import { AppIcon } from "@/components/app-icon";
+import { Lift, Reveal } from "@/components/motion";
 import { formatDate } from "@/lib/project-labels";
 
 export const metadata: Metadata = {
@@ -19,7 +22,6 @@ export const metadata: Metadata = {
 
 type Search = { styleId?: string; genreId?: string; ageGroupId?: string; cursor?: string };
 const UUID = /^[0-9a-f-]{36}$/i;
-const CARD_COLOURS = ["yellow", "blue", "green", "pink"] as const;
 
 /** Public project discovery, server-rendered for search engines (FR-PROJ-04, ADR-003). */
 export default async function ProjectsPage({ searchParams }: { searchParams: Promise<Search> }) {
@@ -43,6 +45,10 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
   return (
     <VStack gap={8}>
       <VStack gap={2}>
+        <HStack gap={3} vAlign="center">
+          <AppIcon name="compass" size="lg" color="accent" />
+          <Text type="label" color="secondary">Find projects</Text>
+        </HStack>
         <Heading level={1} type="display-2">Stories looking for pictures</Heading>
         <Text type="large" color="secondary">
           Authors are searching for an illustrator. Find a book that fits your style.
@@ -61,34 +67,47 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
           </VStack>
         </Card>
       ) : (
-        <Grid columns={{ minWidth: 300, max: 3 }} gap={6}>
+        <Grid columns={{ minWidth: 260, max: 4 }} gap={8}>
           {items.map((p, i) => (
-            <Card key={p.id} variant={CARD_COLOURS[i % CARD_COLOURS.length]} padding={6}>
-              <VStack gap={3}>
-                <VStack gap={1}>
-                  <Link href={`/projects/${p.id}`} type="large" weight="bold" color="inherit">{p.title}</Link>
-                  <Text type="supporting">by {p.authorName}</Text>
+            <Reveal key={p.id} delay={(i % 4) * 90}>
+              <Lift tilt={i % 2 ? 1.4 : -1.4}>
+                <VStack gap={3}>
+                  <BookCover id={p.id} title={p.title} genre={names.get(p.genreId) ?? ""} />
+                  <VStack gap={1}>
+                    <Link href={`/projects/${p.id}`} type="large" weight="bold" color="inherit">{p.title}</Link>
+                    <Text type="supporting">by {p.authorName} · {names.get(p.genreId) ?? ""}</Text>
+                  </VStack>
+                  <Text maxLines={3}>{p.publicSummary}</Text>
+                  <HStack gap={2} wrap="wrap">
+                    {p.styleIds.slice(0, 2).map((s) => <Token key={s} label={names.get(s) ?? "Style"} size="sm" />)}
+                    <Token label={names.get(p.ageGroupId) ?? "Age"} size="sm" color="yellow" />
+                  </HStack>
+                  <VStack gap={1}>
+                    <HStack gap={2} vAlign="center">
+                      <AppIcon name="wallet" size="sm" color="secondary" />
+                      <Text weight="bold">{formatMoney(p.budgetMin)} to {formatMoney(p.budgetMax)}</Text>
+                    </HStack>
+                    <HStack gap={4} vAlign="center" wrap="wrap">
+                      <HStack gap={1} vAlign="center">
+                        <AppIcon name="bookOpen" size="sm" color="secondary" />
+                        <Text type="supporting">{p.pageCount} pages</Text>
+                      </HStack>
+                      <HStack gap={1} vAlign="center">
+                        <AppIcon name="calendar" size="sm" color="secondary" />
+                        <Text type="supporting">by {formatDate(p.deadline)}</Text>
+                      </HStack>
+                    </HStack>
+                  </VStack>
                 </VStack>
-                <Text>{p.publicSummary}</Text>
-                <HStack gap={2} wrap="wrap">
-                  {p.styleIds.map((s) => <Token key={s} label={names.get(s) ?? "Style"} size="sm" />)}
-                  <Token label={names.get(p.ageGroupId) ?? "Age"} size="sm" />
-                </HStack>
-                <HStack gap={2} wrap="wrap">
-                  <StackItem size="fill">
-                    <Text weight="bold">{formatMoney(p.budgetMin)} to {formatMoney(p.budgetMax)}</Text>
-                  </StackItem>
-                  <Text type="supporting">{p.pageCount} pages · by {formatDate(p.deadline)}</Text>
-                </HStack>
-              </VStack>
-            </Card>
+              </Lift>
+            </Reveal>
           ))}
         </Grid>
       )}
 
       {more && (
         <HStack hAlign="center">
-          <Button label="More projects" variant="secondary" href={`/projects${more}`} />
+          <Button label="More projects" variant="secondary" href={`/projects${more}`} icon={<AppIcon name="arrowRight" />} />
         </HStack>
       )}
     </VStack>
