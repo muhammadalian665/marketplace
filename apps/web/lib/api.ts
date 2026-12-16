@@ -103,6 +103,28 @@ export interface Project extends ProjectInput {
   updatedAt: string;
 }
 
+/** What GET /projects/{id} returns for the caller (FR-PROJ-04): the teaser has no brief. */
+export type ProjectAccess = "owner" | "full" | "teaser";
+
+export interface ProjectTeaser {
+  id: string;
+  access: ProjectAccess;
+  authorName: string;
+  title: string;
+  publicSummary: string;
+  ageGroupId: string;
+  genreId: string;
+  styleIds: string[];
+  pageCount: number;
+  budgetMin: MoneyJson;
+  budgetMax: MoneyJson;
+  deadline: string;
+  status: ProjectStatus;
+  publishedAt: string | null;
+  /** Owners and approved illustrators only. */
+  brief?: string;
+}
+
 export interface ReferenceItem {
   id: string;
   slug: string;
@@ -228,7 +250,9 @@ export const api = {
   confirmMfaEnrollment: (code: string) => send<{ recoveryCodes: string[] }>("POST", "/me/mfa/enrollment/confirmation", { code }),
 
   myProjects: () => get<{ items: Project[] }>("/me/projects"),
-  project: (id: string) => get<Project>(`/projects/${encodeURIComponent(id)}`),
+  /** The owner gets the full Project; others get a teaser or the full brief. */
+  project: (id: string) => get<Project & { access: ProjectAccess; authorName: string }>(`/projects/${encodeURIComponent(id)}`),
+  projectView: (id: string) => get<ProjectTeaser>(`/projects/${encodeURIComponent(id)}`),
   createProject: (b: ProjectInput) => send<Project>("POST", "/projects", b as unknown as Json),
   editProject: (id: string, b: Partial<ProjectInput>, version: number) =>
     request<Project>(`/projects/${encodeURIComponent(id)}`, { method: "PATCH", body: b as unknown as Json, headers: { "if-match": `"${version}"` } }).then((r) => r.data),
