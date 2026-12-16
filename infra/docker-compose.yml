@@ -1,4 +1,5 @@
 # Local development (SAD section 19): PostgreSQL, MinIO (S3), Mailpit (email)
+name: illustrated-marketplace
 services:
   postgres:
     image: postgres:16
