@@ -17,7 +17,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <Providers>
           <AppShell
-            height="auto"
+            height="fill"
             contentPadding={6}
             topNav={
               <TopNav
