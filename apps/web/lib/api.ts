@@ -1,0 +1,212 @@
+/**
+ * Typed client for the marketplace API (SDD 5). Same-origin requests to /api/v1, which
+ * Next.js forwards to the API service. Hand-written until the API publishes its OpenAPI
+ * document; then this file is replaced by the generated client (SDD 2, rule 4).
+ */
+
+export interface FieldProblem {
+  field: string;
+  message: string;
+}
+
+export interface Problem {
+  type: string;
+  title: string;
+  status: number;
+  detail?: string;
+  correlationId?: string;
+  errors?: FieldProblem[];
+}
+
+/** An RFC 9457 problem from the API. */
+export class ApiError extends Error {
+  constructor(readonly problem: Problem) {
+    super(problem.detail ?? problem.title);
+  }
+
+  get status(): number {
+    return this.problem.status;
+  }
+
+  /** Field errors keyed by field name, for showing next to inputs. */
+  fieldErrors(): Record<string, string> {
+    return Object.fromEntries((this.problem.errors ?? []).map((e) => [e.field, e.message]));
+  }
+}
+
+export interface MoneyJson {
+  amountMinor: number;
+  currency: Currency;
+}
+
+export const CURRENCIES = ["GBP", "USD", "EUR", "PKR", "CAD", "AUD", "INR"] as const;
+export type Currency = (typeof CURRENCIES)[number];
+export type Role = "AUTHOR" | "ILLUSTRATOR" | "ADMINISTRATOR";
+
+export interface Me {
+  userId: string;
+  email: string;
+  displayName: string;
+  timeZone: string;
+  role: Role;
+  accountStatus: string;
+  emailVerified: boolean;
+  mfaRequired: boolean;
+  mfaEnabled: boolean;
+  mfaVerified: boolean;
+}
+
+export interface SignInResult {
+  userId: string;
+  role: Role;
+  mfaRequired: boolean;
+  pendingDeletion: boolean;
+  reactivated: boolean;
+}
+
+export interface SessionSummary {
+  id: string;
+  createdAt: string;
+  lastSeenAt: string;
+  userAgent: string | null;
+  current: boolean;
+}
+
+export interface ReferenceItem {
+  id: string;
+  slug: string;
+  name: string;
+}
+
+export interface AuthorProfile {
+  bio: string | null;
+  country: string | null;
+}
+
+export type ReviewStatus = "DRAFT" | "PENDING_REVIEW" | "APPROVED" | "REJECTED";
+export type Availability = "AVAILABLE" | "LIMITED" | "NOT_TAKING_WORK";
+
+export interface IllustratorProfile {
+  bio: string | null;
+  country: string | null;
+  styleIds: string[];
+  genreIds: string[];
+  ageGroupIds: string[];
+  priceMin32: MoneyJson | null;
+  priceMax32: MoneyJson | null;
+  perSpreadRate: MoneyJson | null;
+  availability: Availability;
+  availableFrom: string | null;
+  booksIllustrated: number | null;
+  watermarkOptIn: boolean;
+  reviewStatus: ReviewStatus;
+  rejectionReason: string | null;
+  visibility: "VISIBLE" | "HIDDEN";
+  version: number;
+}
+
+export type MediaPurpose = "PORTFOLIO" | "AVATAR" | "ATTACHMENT";
+export type MediaStatus = "PENDING_UPLOAD" | "PENDING_SCAN" | "APPROVED" | "NEEDS_REVIEW" | "REJECTED" | "RESTRICTED" | "DELETED";
+
+export interface UploadIntent {
+  mediaId: string;
+  uploadUrl: string;
+  method: "PUT";
+  headers: Record<string, string>;
+  expiresInSeconds: number;
+}
+
+type Json = Record<string, unknown> | unknown[];
+
+export interface RequestOptions {
+  method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+  body?: Json;
+  headers?: Record<string, string>;
+}
+
+export interface ApiResponse<T> {
+  data: T;
+  etag: string | null;
+}
+
+/** Low-level request; throws ApiError for any non-2xx answer. */
+export async function request<T>(path: string, opts: RequestOptions = {}, fetchImpl: typeof fetch = fetch): Promise<ApiResponse<T>> {
+  const res = await fetchImpl(`/api/v1${path}`, {
+    method: opts.method ?? "GET",
+    credentials: "same-origin",
+    headers: { accept: "application/json", ...(opts.body ? { "content-type": "application/json" } : {}), ...opts.headers },
+    body: opts.body ? JSON.stringify(opts.body) : undefined,
+  });
+  if (!res.ok) {
+    let problem: Problem;
+    try {
+      problem = (await res.json()) as Problem;
+    } catch {
+      problem = { type: "about:blank", title: res.statusText || "Request failed", status: res.status };
+    }
+    throw new ApiError({ ...problem, status: problem.status ?? res.status });
+  }
+  const data = res.status === 204 ? (undefined as T) : ((await res.json()) as T);
+  return { data, etag: res.headers.get("etag") };
+}
+
+const get = async <T>(path: string) => (await request<T>(path)).data;
+const send = async <T>(method: RequestOptions["method"], path: string, body?: Json, headers?: Record<string, string>) =>
+  (await request<T>(path, { method, body, headers })).data;
+
+/** One function per API operation (SDD 5.2). */
+export const api = {
+  register: (b: { email: string; password: string; displayName: string; role: "AUTHOR" | "ILLUSTRATOR"; timeZone?: string }) =>
+    send<{ userId: string; emailVerificationRequired: true }>("POST", "/auth/register", b),
+  verifyEmail: (token: string) => send<void>("POST", "/auth/verify-email", { token }),
+  signIn: (email: string, password: string) => send<SignInResult>("POST", "/auth/sessions", { email, password }),
+  signOut: () => send<void>("DELETE", "/auth/sessions/current"),
+  mfaStep: (proof: { code: string } | { recoveryCode: string }) => send<void>("POST", "/auth/sessions/current/mfa", proof),
+  requestPasswordReset: (email: string) => send<{ status: "accepted" }>("POST", "/auth/password-reset", { email }),
+  confirmPasswordReset: (token: string, newPassword: string) => send<void>("POST", "/auth/password-reset/confirm", { token, newPassword }),
+
+  me: () => get<Me>("/me"),
+  updateMe: (b: { displayName?: string; timeZone?: string }) => send<{ displayName: string; timeZone: string }>("PATCH", "/me", b),
+  sessions: () => get<{ items: SessionSummary[] }>("/auth/sessions"),
+  revokeSession: (id: string) => send<void>("DELETE", `/auth/sessions/${encodeURIComponent(id)}`),
+  startMfaEnrollment: () => send<{ secret: string; provisioningUri: string }>("POST", "/me/mfa/enrollment"),
+  confirmMfaEnrollment: (code: string) => send<{ recoveryCodes: string[] }>("POST", "/me/mfa/enrollment/confirmation", { code }),
+
+  reference: (kind: "styles" | "genres" | "age-groups") => get<{ items: ReferenceItem[] }>(`/reference/${kind}`),
+
+  authorProfile: () => get<AuthorProfile>("/me/author-profile"),
+  saveAuthorProfile: (b: AuthorProfile) => send<AuthorProfile>("PUT", "/me/author-profile", b as unknown as Json),
+  illustratorProfile: () => request<IllustratorProfile>("/me/illustrator-profile"),
+  saveIllustratorProfile: (b: Partial<Omit<IllustratorProfile, "reviewStatus" | "rejectionReason" | "version">>, etag: string | null) =>
+    request<IllustratorProfile>("/me/illustrator-profile", { method: "PUT", body: b as Json, headers: etag ? { "if-match": etag } : {} }),
+
+  uploadIntent: (purpose: MediaPurpose, sizeBytes: number, contentType: string) =>
+    send<UploadIntent>("POST", "/media/upload-intents", { purpose, sizeBytes, contentType }),
+  confirmUpload: (mediaId: string) => send<{ status: MediaStatus }>("POST", `/media/${encodeURIComponent(mediaId)}/confirm`),
+  mediaStatus: (mediaId: string) => get<{ id: string; purpose: MediaPurpose; status: MediaStatus }>(`/media/${encodeURIComponent(mediaId)}`),
+};
+
+/**
+ * ISO 4217 minor-unit exponents, which the API uses for amountMinor. Intl's display
+ * digits differ for some currencies (it shows PKR with 0 decimals), so never use Intl
+ * to convert between major and minor units.
+ */
+export const MINOR_UNITS: Record<Currency, number> = { GBP: 2, USD: 2, EUR: 2, PKR: 2, CAD: 2, AUD: 2, INR: 2 };
+
+/** Formats minor units for display, always with the original currency (D-46). */
+export function formatMoney(m: MoneyJson | null, locale = "en-GB"): string {
+  if (!m) return "";
+  return new Intl.NumberFormat(locale, { style: "currency", currency: m.currency }).format(m.amountMinor / 10 ** MINOR_UNITS[m.currency]);
+}
+
+/** Converts minor units to the major amount for an input field. */
+export function toMajor(m: MoneyJson | null): string {
+  return m ? String(m.amountMinor / 10 ** MINOR_UNITS[m.currency]) : "";
+}
+
+/** Converts a user-typed major amount ("2,500.50") to minor units for the currency. */
+export function toMinor(major: string, currency: Currency): number | null {
+  const n = Number(major.replace(/[,\s]/g, ""));
+  if (major.trim() === "" || !Number.isFinite(n) || n < 0) return null;
+  return Math.round(n * 10 ** MINOR_UNITS[currency]);
+}
