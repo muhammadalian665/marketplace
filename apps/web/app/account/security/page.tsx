@@ -2,9 +2,20 @@
 
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState, type FormEvent } from "react";
+import { Banner } from "@astryxdesign/core/Banner";
+import { Button } from "@astryxdesign/core/Button";
+import { CodeBlock } from "@astryxdesign/core/CodeBlock";
+import { Divider } from "@astryxdesign/core/Divider";
+import { FormLayout } from "@astryxdesign/core/FormLayout";
+import { HStack, VStack } from "@astryxdesign/core/Layout";
+import { Link } from "@astryxdesign/core/Link";
+import { List, ListItem } from "@astryxdesign/core/List";
+import { Heading, Text } from "@astryxdesign/core/Text";
+import { Token } from "@astryxdesign/core/Token";
 import { api, type SessionSummary } from "@/lib/api";
 import { useMe } from "@/lib/use-me";
 import { describeError, Field, FormMessage } from "@/components/form";
+import { SettingsSection } from "@/components/settings-section";
 
 function Sessions() {
   const [items, setItems] = useState<SessionSummary[] | null>(null);
@@ -13,23 +24,24 @@ function Sessions() {
   useEffect(() => void load(), [load]);
 
   if (error) return <FormMessage error={error} />;
-  if (!items) return <p role="status">Loading sessions…</p>;
+  if (!items) return <Text role="status">Loading sessions…</Text>;
   return (
-    <ul className="stack" style={{ listStyle: "none", padding: 0 }}>
+    <List>
       {items.map((s) => (
-        <li key={s.id} className="card" style={{ display: "flex", gap: 16, alignItems: "center" }}>
-          <div style={{ flex: 1 }}>
-            <strong>{s.userAgent ?? "Unknown device"}</strong> {s.current && <span className="tag">this device</span>}
-            <p className="hint">Last active {new Date(s.lastSeenAt).toLocaleString()}</p>
-          </div>
-          {!s.current && (
-            <button className="btn btn-danger" onClick={async () => { await api.revokeSession(s.id); await load(); }}>
-              Sign out
-            </button>
-          )}
-        </li>
+        <ListItem
+          key={s.id}
+          label={s.userAgent ?? "Unknown device"}
+          description={`Last active ${new Date(s.lastSeenAt).toLocaleString()}`}
+          endContent={
+            s.current ? (
+              <Token label="this device" size="sm" color="green" />
+            ) : (
+              <Button label="Sign out" variant="destructive" size="sm" clickAction={async () => { await api.revokeSession(s.id); await load(); }} />
+            )
+          }
+        />
       ))}
-    </ul>
+    </List>
   );
 }
 
@@ -41,13 +53,13 @@ function Mfa({ enabled, onChange }: { enabled: boolean; onChange: () => void }) 
 
   if (codes)
     return (
-      <div className="stack">
+      <VStack gap={3}>
         <FormMessage ok="Multi-factor sign-in is on." />
-        <p><strong>Save these recovery codes now.</strong> Each works once, and they will not be shown again.</p>
-        <pre className="card" style={{ columns: 2 }}>{codes.join("\n")}</pre>
-      </div>
+        <Text weight="semibold">Save these recovery codes now. Each works once, and they will not be shown again.</Text>
+        <CodeBlock code={codes.join("\n")} title="Recovery codes" />
+      </VStack>
     );
-  if (enabled) return <p className="alert alert-ok">Multi-factor sign-in is on.</p>;
+  if (enabled) return <Banner status="success" title="Multi-factor sign-in is on." />;
 
   async function confirm(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -66,18 +78,31 @@ function Mfa({ enabled, onChange }: { enabled: boolean; onChange: () => void }) 
 
   if (!enrol)
     return (
-      <button className="btn btn-primary" onClick={async () => setEnrol(await api.startMfaEnrollment().catch((e) => { setError(describeError(e).message); return null; }))}>
-        Turn on multi-factor sign-in
-      </button>
+      <VStack gap={3}>
+        <FormMessage error={error} />
+        <HStack>
+          <Button
+            label="Turn on multi-factor sign-in"
+            variant="primary"
+            clickAction={async () => setEnrol(await api.startMfaEnrollment().catch((e) => { setError(describeError(e).message); return null; }))}
+          />
+        </HStack>
+      </VStack>
     );
   return (
-    <form className="card stack" onSubmit={confirm} noValidate>
-      <FormMessage error={error} />
-      <p>Add this account to your authenticator app, then enter the 6-digit code it shows.</p>
-      <p><a href={enrol.provisioningUri}>Open in authenticator app</a></p>
-      <p>Or enter this key by hand: <code style={{ wordBreak: "break-all" }}>{enrol.secret}</code></p>
-      <Field label="6-digit code" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" maxLength={6} required />
-      <button className="btn btn-primary" disabled={busy}>{busy ? "Checking…" : "Turn on"}</button>
+    <form onSubmit={confirm} noValidate>
+      <VStack gap={4}>
+        <FormMessage error={error} />
+        <Text>Add this account to your authenticator app, then enter the 6-digit code it shows.</Text>
+        <Link href={enrol.provisioningUri}>Open in authenticator app</Link>
+        <CodeBlock code={enrol.secret} title="Or enter this key by hand" />
+        <FormLayout>
+          <Field label="6-digit code" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" maxLength={6} required />
+        </FormLayout>
+        <HStack>
+          <Button type="submit" label="Turn on" variant="primary" isLoading={busy} />
+        </HStack>
+      </VStack>
     </form>
   );
 }
@@ -85,32 +110,36 @@ function Mfa({ enabled, onChange }: { enabled: boolean; onChange: () => void }) 
 function Security() {
   const forced = useSearchParams().get("enrol") === "1";
   const { me, loading, reload } = useMe({ required: false });
-  if (loading || !me) return <p role="status">Loading…</p>;
+  if (loading || !me) return <Text role="status">Loading…</Text>;
   const mfaPending = me.mfaRequired && !me.mfaVerified;
   return (
-    <div className="stack">
+    <VStack gap={6}>
       {forced && !me.mfaEnabled && (
-        <p className="alert alert-error" role="status">Administrators must turn on multi-factor sign-in before continuing.</p>
+        <Banner role="status" status="warning" title="Administrators must turn on multi-factor sign-in before continuing." />
       )}
-      <h2>Multi-factor sign-in</h2>
-      <Mfa enabled={me.mfaEnabled} onChange={reload} />
+      <SettingsSection title="Multi-factor sign-in" description="A code from an authenticator app each time you sign in.">
+        <Mfa enabled={me.mfaEnabled} onChange={reload} />
+      </SettingsSection>
       {!mfaPending && (
         <>
-          <h2>Where you are signed in</h2>
-          <Sessions />
+          <Divider />
+          <SettingsSection title="Where you are signed in" description="Sign out of any device you do not recognise.">
+            <Sessions />
+          </SettingsSection>
         </>
       )}
-    </div>
+    </VStack>
   );
 }
 
 export default function SecurityPage() {
   return (
-    <section className="stack" style={{ maxWidth: 720 }}>
-      <h1>Security</h1>
-      <Suspense fallback={<p>Loading…</p>}>
+    <VStack gap={6}>
+      <Heading level={1}>Security</Heading>
+      <Divider />
+      <Suspense fallback={<Text>Loading…</Text>}>
         <Security />
       </Suspense>
-    </section>
+    </VStack>
   );
 }
