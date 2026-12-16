@@ -6,6 +6,7 @@ import type { AppConfig } from "@ibm/platform";
 import { uuidv7 } from "@ibm/shared";
 import { AppModule } from "./app.module.js";
 import { ProblemFilter } from "./problem.filter.js";
+import { registerSecurity } from "./security.js";
 
 /** Builds the API application; shared by main.ts and the tests. */
 export async function createApp(deps: { config: AppConfig; db: PrismaClient }): Promise<NestFastifyApplication> {
@@ -24,6 +25,7 @@ export async function createApp(deps: { config: AppConfig; db: PrismaClient }): 
     { logger: deps.config.APP_ENV === "test" ? false : ["error", "warn", "log"] },
   );
   app.useGlobalFilters(new ProblemFilter());
+  registerSecurity(app.getHttpAdapter().getInstance(), [deps.config.PUBLIC_WEB_URL]);
   app
     .getHttpAdapter()
     .getInstance()
