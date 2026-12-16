@@ -3,6 +3,7 @@ import type { PrismaClient } from "@ibm/db";
 import { RateLimiter, type AppConfig } from "@ibm/platform";
 import { AdministrationModule } from "@ibm/modules/administration";
 import { IdentityModule } from "@ibm/modules/identity";
+import { MediaModule } from "@ibm/modules/media";
 import { ProfilesModule } from "@ibm/modules/profiles";
 import { systemClock } from "@ibm/shared";
 import { HealthController } from "./health.controller.js";
@@ -13,7 +14,7 @@ export class AppModule {
   static register(deps: { config: AppConfig; db: PrismaClient }): DynamicModule {
     return {
       module: AppModule,
-      imports: [IdentityModule, AdministrationModule, ProfilesModule],
+      imports: [IdentityModule, AdministrationModule, ProfilesModule, MediaModule],
       controllers: [HealthController],
       providers: [
         { provide: CONFIG, useValue: deps.config },
