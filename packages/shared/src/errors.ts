@@ -24,3 +24,15 @@ export class NotFoundError extends DomainError {
     super(`${what} not found`);
   }
 }
+export interface FieldError {
+  field: string;
+  message: string;
+}
+/** 422 with field details (SDD 5.1). */
+export class ValidationError extends DomainError {
+  readonly type = "validation";
+  readonly status = 422 as const;
+  constructor(readonly errors: FieldError[]) {
+    super("Validation failed");
+  }
+}

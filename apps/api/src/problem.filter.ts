@@ -1,6 +1,6 @@
 import { Catch, HttpException, HttpStatus, Logger, type ArgumentsHost, type ExceptionFilter } from "@nestjs/common";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { DomainError } from "@ibm/shared";
+import { DomainError, ValidationError } from "@ibm/shared";
 
 export const PROBLEM_BASE = "https://api.illustratedmarketplace.example/problems/";
 
@@ -48,6 +48,9 @@ export class ProblemFilter implements ExceptionFilter {
   }
 
   private toProblem(e: unknown, correlationId: string, instance: string): Problem {
+    if (e instanceof ValidationError) {
+      return { type: PROBLEM_BASE + "validation", title: TITLES[422]![1], status: 422, instance, correlationId, errors: e.errors };
+    }
     if (e instanceof DomainError) {
       return { type: PROBLEM_BASE + e.type, title: TITLES[e.status]![1], status: e.status, detail: e.message, instance, correlationId };
     }
