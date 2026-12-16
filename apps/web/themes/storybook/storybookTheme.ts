@@ -3,7 +3,8 @@
  * chunky sticker shadows and picture-book colours, so the product feels like
  * the illustrated books it is for. Light only: paper is the point.
  *
- * Fonts are loaded in app/layout.tsx (Fraunces for headings, Nunito for body).
+ * Fonts are self-hosted from @fontsource-variable, imported in app/layout.tsx
+ * (Fraunces for headings, Nunito for body).
  * Rebuild after every edit: pnpm exec astryx theme build themes/storybook/storybookTheme.ts
  */
 import { defineTheme } from "@astryxdesign/core/theme";
@@ -24,10 +25,10 @@ export const storybookTheme = defineTheme({
 
   typography: {
     scale: { base: 16, ratio: 1.25 },
-    body: { family: "Nunito", fallbacks: "ui-rounded, system-ui, sans-serif" },
+    body: { family: "Nunito Variable", fallbacks: "Nunito, ui-rounded, system-ui, sans-serif" },
     heading: {
-      family: "Fraunces",
-      fallbacks: "Georgia, 'Times New Roman', serif",
+      family: "Fraunces Variable",
+      fallbacks: "Fraunces, Georgia, 'Times New Roman', serif",
       weight: "bold",
       weights: { 1: "bold", 2: "bold", 3: "bold" },
     },

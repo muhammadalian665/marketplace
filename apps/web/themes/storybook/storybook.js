@@ -98,8 +98,8 @@ export const storybookTheme = {
     "--_astryx-motion-tempo": "0.9",
     "--ease-entrance": "cubic-bezier(0.3, 1.2, 0.5, 1)",
     "--ease-move": "cubic-bezier(0.3, 1.2, 0.5, 1)",
-    "--font-family-body": "Nunito, ui-rounded, system-ui, sans-serif",
-    "--font-family-heading": "Fraunces, Georgia, 'Times New Roman', serif",
+    "--font-family-body": "\"Nunito Variable\", Nunito, ui-rounded, system-ui, sans-serif",
+    "--font-family-heading": "\"Fraunces Variable\", Fraunces, Georgia, 'Times New Roman', serif",
     "--color-accent": "#FF6B4A",
     "--color-on-accent": "#1F1A3A",
     "--color-background-body": "#FFF6E5",
@@ -315,12 +315,12 @@ export const storybookTheme = {
         "ratio": 1.25
       },
       "body": {
-        "family": "Nunito",
-        "fallbacks": "ui-rounded, system-ui, sans-serif"
+        "family": "Nunito Variable",
+        "fallbacks": "Nunito, ui-rounded, system-ui, sans-serif"
       },
       "heading": {
-        "family": "Fraunces",
-        "fallbacks": "Georgia, 'Times New Roman', serif",
+        "family": "Fraunces Variable",
+        "fallbacks": "Fraunces, Georgia, 'Times New Roman', serif",
         "weight": "bold",
         "weights": {
           "1": "bold",
