@@ -68,8 +68,7 @@ test("an author drafts a book project, must verify email, then publishes it (FR-
   const visitor = await browser.newPage({ baseURL });
   await visitor.goto("/projects");
   await expect(visitor.getByRole("heading", { name: "Stories looking for pictures" })).toBeVisible();
-  // The whole card is the link; click its title as a person would.
-  await visitor.getByRole("heading", { name: title }).click();
+  await visitor.getByRole("link", { name: title }).click();
   await expect(visitor.getByRole("heading", { name: title })).toBeVisible();
   await expect(visitor.getByText("Illustrators: sign in to read the full brief.")).toBeVisible();
   await expect(visitor.getByRole("heading", { name: "The full brief" })).toHaveCount(0);

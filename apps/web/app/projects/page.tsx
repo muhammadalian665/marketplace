@@ -4,13 +4,16 @@ import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { Grid } from "@astryxdesign/core/Grid";
 import { HStack, VStack } from "@astryxdesign/core/Layout";
+import { Link } from "@astryxdesign/core/Link";
 import { Heading, Text } from "@astryxdesign/core/Text";
-import type { ProjectTeaser, ReferenceItem } from "@/lib/api";
+import { Token } from "@astryxdesign/core/Token";
+import { formatMoney, type ProjectTeaser, type ReferenceItem } from "@/lib/api";
 import { serverGet } from "@/lib/server-api";
 import { ProjectFilters } from "@/components/project-filters";
+import { BookCover } from "@/components/book-cover";
 import { AppIcon } from "@/components/app-icon";
-import { Reveal } from "@/components/motion";
-import { ProjectCard } from "@/components/project-card";
+import { Lift, Reveal } from "@/components/motion";
+import { formatDate } from "@/lib/project-labels";
 
 export const metadata: Metadata = {
   title: "Find picture-book projects",
@@ -40,11 +43,16 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
   const more = list?.nextCursor ? `?${new URLSearchParams({ ...Object.fromEntries(q), cursor: list.nextCursor })}` : null;
 
   return (
-    <VStack gap={8} paddingBlock={4}>
+    <VStack gap={8}>
       <VStack gap={2}>
-        <Text type="label" color="accent">Find projects</Text>
+        <HStack gap={3} vAlign="center">
+          <AppIcon name="compass" size="lg" color="accent" />
+          <Text type="label" color="secondary">Find projects</Text>
+        </HStack>
         <Heading level={1} type="display-2">Stories looking for pictures</Heading>
-        <Text type="large" color="secondary">Authors are looking for an illustrator. Find a book that fits your style.</Text>
+        <Text type="large" color="secondary">
+          Authors are searching for an illustrator. Find a book that fits your style.
+        </Text>
       </VStack>
 
       <Suspense>
@@ -59,10 +67,39 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
           </VStack>
         </Card>
       ) : (
-        <Grid columns={{ minWidth: 280, max: 3 }} gap={6}>
+        <Grid columns={{ minWidth: 260, max: 4 }} gap={8}>
           {items.map((p, i) => (
-            <Reveal key={p.id} delay={(i % 3) * 90}>
-              <ProjectCard p={p} names={names} />
+            <Reveal key={p.id} delay={(i % 4) * 90}>
+              <Lift tilt={i % 2 ? 1.4 : -1.4}>
+                <VStack gap={3}>
+                  <BookCover id={p.id} title={p.title} genre={names.get(p.genreId) ?? ""} />
+                  <VStack gap={1}>
+                    <Link href={`/projects/${p.id}`} type="large" weight="bold" color="inherit">{p.title}</Link>
+                    <Text type="supporting">by {p.authorName} · {names.get(p.genreId) ?? ""}</Text>
+                  </VStack>
+                  <Text maxLines={3}>{p.publicSummary}</Text>
+                  <HStack gap={2} wrap="wrap">
+                    {p.styleIds.slice(0, 2).map((s) => <Token key={s} label={names.get(s) ?? "Style"} size="sm" />)}
+                    <Token label={names.get(p.ageGroupId) ?? "Age"} size="sm" color="yellow" />
+                  </HStack>
+                  <VStack gap={1}>
+                    <HStack gap={2} vAlign="center">
+                      <AppIcon name="wallet" size="sm" color="secondary" />
+                      <Text weight="bold">{formatMoney(p.budgetMin)} to {formatMoney(p.budgetMax)}</Text>
+                    </HStack>
+                    <HStack gap={4} vAlign="center" wrap="wrap">
+                      <HStack gap={1} vAlign="center">
+                        <AppIcon name="bookOpen" size="sm" color="secondary" />
+                        <Text type="supporting">{p.pageCount} pages</Text>
+                      </HStack>
+                      <HStack gap={1} vAlign="center">
+                        <AppIcon name="calendar" size="sm" color="secondary" />
+                        <Text type="supporting">by {formatDate(p.deadline)}</Text>
+                      </HStack>
+                    </HStack>
+                  </VStack>
+                </VStack>
+              </Lift>
             </Reveal>
           ))}
         </Grid>
