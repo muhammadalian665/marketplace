@@ -20,6 +20,20 @@ export interface MediaStore {
   /** Live assets that count against a quota: not rejected and not deleted. */
   countLive(ownerId: string, purpose: MediaPurpose): Promise<number>;
   emit(events: MediaEvent[]): Promise<void>;
+  /** Records the outcome of processing in the same transaction as the status change. */
+  saveProcessing(id: string, outcome: ProcessingRecord): Promise<void>;
+}
+
+export interface ProcessingRecord {
+  originalKey: string | null;
+  screeningLabels: ScreeningResult["labels"] | null;
+  screenedAt: Date | null;
+  variants: { kind: EncodedVariant["kind"]; storageKey: string; width: number; height: number; bytes: number }[];
+}
+
+/** Watermark opt-in (D-35), answered by the Profiles module. */
+export interface WatermarkLookup {
+  watermarkTextFor(ownerId: string): Promise<string | null>;
 }
 
 /** The storage operations the upload flow needs (implemented by the platform S3 adapter). */

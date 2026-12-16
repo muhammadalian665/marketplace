@@ -2,7 +2,8 @@ import type { PrismaClient, Tx } from "@ibm/db";
 import { writeOutbox } from "@ibm/platform";
 import { RuleViolationError } from "@ibm/shared";
 import type { ImageType, MediaAssetState, MediaPurpose } from "../domain/media-asset.js";
-import type { MediaEvent, MediaStore, StoredMediaAsset } from "../application/ports.js";
+import type { MediaEvent, MediaStore, ProcessingRecord, StoredMediaAsset } from "../application/ports.js";
+import { uuidv7 } from "@ibm/shared";
 
 export class PrismaMediaStore implements MediaStore {
   constructor(private readonly db: PrismaClient | Tx) {}
@@ -38,6 +39,15 @@ export class PrismaMediaStore implements MediaStore {
 
   async countLive(ownerId: string, purpose: MediaPurpose): Promise<number> {
     return this.db.mediaAsset.count({ where: { ownerId, purpose, status: { notIn: ["REJECTED", "DELETED"] } } });
+  }
+
+  async saveProcessing(id: string, r: ProcessingRecord): Promise<void> {
+    await this.db.mediaAsset.update({
+      where: { id },
+      data: { originalKey: r.originalKey, screeningLabels: r.screeningLabels ?? undefined, screenedAt: r.screenedAt },
+    });
+    if (r.variants.length)
+      await this.db.mediaVariant.createMany({ data: r.variants.map((v) => ({ id: uuidv7(), mediaAssetId: id, ...v })) });
   }
 
   async emit(events: MediaEvent[]): Promise<void> {
