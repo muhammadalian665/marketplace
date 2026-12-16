@@ -4,3 +4,4 @@ export * from "./audit.js";
 export * from "./rate-limit.js";
 export * from "./idempotency.js";
 export * from "./outbox-relay.js";
+export * from "./secret-box.js";
