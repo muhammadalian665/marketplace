@@ -96,6 +96,15 @@ export const storybookTheme = defineTheme({
         boxShadow: sticker(6),
       },
     },
+    // Artwork frames: every picture sits in an ink border like a pasted-in print.
+    "aspect-ratio": {
+      base: {
+        borderWidth: "2.5px",
+        borderStyle: "solid",
+        borderColor: INK,
+        boxShadow: sticker(5),
+      },
+    },
     token: {
       base: {
         borderWidth: "2px",

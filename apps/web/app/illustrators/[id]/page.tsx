@@ -6,7 +6,6 @@ import { Card } from "@astryxdesign/core/Card";
 import { Center } from "@astryxdesign/core/Center";
 import { Grid } from "@astryxdesign/core/Grid";
 import { HStack, VStack } from "@astryxdesign/core/Layout";
-import { Section } from "@astryxdesign/core/Section";
 import { Heading, Text } from "@astryxdesign/core/Text";
 import { Token } from "@astryxdesign/core/Token";
 import { formatMoney, type PublicIllustrator } from "@/lib/api";
@@ -56,10 +55,10 @@ export default async function IllustratorPage({ params }: Props) {
     <Center axis="horizontal">
       <VStack gap={8} style={outer}>
         <Center axis="horizontal">
-          <Section variant="transparent" maxWidth={680} padding={0}>
+          <Card variant="yellow" padding={8} maxWidth={760}>
             <VStack gap={4} hAlign="center" style={textCenter}>
               <VStack gap={2} hAlign="center">
-                <Heading level={1}>{p.displayName}</Heading>
+                <Heading level={1} type="display-2">{p.displayName}</Heading>
                 <Text color="secondary">
                   Children&apos;s book illustrator{country ? ` · ${country}` : ""}
                   {p.booksIllustrated ? ` · ${p.booksIllustrated} books illustrated` : ""}
@@ -69,12 +68,12 @@ export default async function IllustratorPage({ params }: Props) {
                 {[...p.styles, ...p.genres, ...p.ageGroups].map((t) => <Token key={t.slug} label={t.name} size="sm" />)}
               </HStack>
             </VStack>
-          </Section>
+          </Card>
         </Center>
 
         <VStack gap={4}>
-          <Heading level={2}>Portfolio</Heading>
-          <Grid columns={{ minWidth: 260, repeat: "fit" }} gap={4}>
+          <Heading level={2} type="display-3">Portfolio</Heading>
+          <Grid columns={{ minWidth: 260, repeat: "fit" }} gap={8}>
             {p.portfolio.map((item, i) => (
               <VStack key={item.id} gap={2}>
                 <AspectRatio ratio={4 / 3} style={imageFrame}>
@@ -88,7 +87,7 @@ export default async function IllustratorPage({ params }: Props) {
           </Grid>
         </VStack>
 
-        <Card padding={6}>
+        <Card variant="blue" padding={8}>
           <VStack gap={3}>
             <Heading level={2}>Working together</Heading>
             {p.bio && <Text style={preLine}>{p.bio}</Text>}

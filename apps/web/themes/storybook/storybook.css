@@ -408,6 +408,13 @@
     --_container-radius-end-end: initial;
   }
 
+  .astryx-aspect-ratio {
+    border-width: 2.5px;
+    border-style: solid;
+    border-color: #1F1A3A;
+    box-shadow: 5px 5px 0 #1F1A3A;
+  }
+
   .astryx-token {
     border-width: 2px;
     border-style: solid;

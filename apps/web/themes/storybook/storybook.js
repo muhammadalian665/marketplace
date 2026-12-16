@@ -265,6 +265,14 @@ export const storybookTheme = {
         "boxShadow": "6px 6px 0 #1F1A3A"
       }
     },
+    "aspect-ratio": {
+      "base": {
+        "borderWidth": "2.5px",
+        "borderStyle": "solid",
+        "borderColor": "#1F1A3A",
+        "boxShadow": "5px 5px 0 #1F1A3A"
+      }
+    },
     "token": {
       "base": {
         "borderWidth": "2px",
