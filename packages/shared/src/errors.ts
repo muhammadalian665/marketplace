@@ -54,3 +54,12 @@ export class StaleVersionError extends DomainError {
     super("The resource has changed. Reload and try again.");
   }
 }
+
+/** The caller is known but may not do this yet, such as publishing before verifying the email (SAD 165). */
+export class ForbiddenError extends DomainError {
+  readonly type = "forbidden";
+  readonly status = 403 as const;
+  constructor(message: string) {
+    super(message);
+  }
+}
