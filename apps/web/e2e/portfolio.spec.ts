@@ -1,7 +1,11 @@
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
+import { clearAuthRateLimits } from "./limits";
 
 const password = "violet-kite-harbour-9";
+
+// Each test registers its own account; keep the per-IP limit from tripping mid-suite.
+test.beforeEach(clearAuthRateLimits);
 
 test("an illustrator uploads, captions and deletes a portfolio image", async ({ page }) => {
   const email = `e2e-portfolio-${Date.now()}@example.com`;

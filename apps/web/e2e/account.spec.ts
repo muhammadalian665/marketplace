@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { clearAuthRateLimits } from "./limits";
 import AxeBuilder from "@axe-core/playwright";
 
 const password = "violet-kite-harbour-9";
@@ -22,6 +23,9 @@ async function signIn(page: import("@playwright/test").Page, email: string) {
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByRole("heading", { name: "Your account" })).toBeVisible();
 }
+
+// Each test registers its own account; keep the per-IP limit from tripping mid-suite.
+test.beforeEach(clearAuthRateLimits);
 
 test("register, sign in, edit the illustrator profile, sign out", async ({ page }) => {
   const email = await register(page, "illustrator");
