@@ -5,7 +5,9 @@ import type PgBoss from "pg-boss";
 import { createBoss, ensureSchedules } from "./jobs.js";
 import { CLOCK, S3ObjectStorage, storageConfigFrom } from "@ibm/platform";
 import { systemClock, type Clock } from "@ibm/shared";
-import { LocalModeration, NoWatermarks, PrismaMediaStore, ProcessImage, RekognitionModeration, SharpImageProcessor } from "@ibm/modules/media";
+import { LocalModeration, PrismaMediaStore, ProcessImage, RekognitionModeration, SharpImageProcessor } from "@ibm/modules/media";
+import { PrismaProfilesStore, WatermarkText } from "@ibm/modules/profiles";
+import { AccountSettings, PrismaIdentityStore } from "@ibm/modules/identity";
 import { mediaOutboxHandler, registerMediaJobs } from "./media.jobs.js";
 import { OutboxRelayLoop } from "./outbox-relay.loop.js";
 import { BOSS, CONFIG, OUTBOX_HANDLERS, PRISMA, PROCESS_IMAGE } from "./tokens.js";
@@ -74,7 +76,8 @@ export class WorkerModule {
           provide: PROCESS_IMAGE,
           inject: [CLOCK],
           useFactory: (clock: Clock) =>
-            new ProcessImage(new PrismaMediaStore(deps.db), new S3ObjectStorage(storageConfigFrom(c)), new SharpImageProcessor(), moderation, new NoWatermarks(), clock),
+            new ProcessImage(new PrismaMediaStore(deps.db), new S3ObjectStorage(storageConfigFrom(c)), new SharpImageProcessor(), moderation,
+              new WatermarkText(new PrismaProfilesStore(deps.db), new AccountSettings(new PrismaIdentityStore(deps.db))), clock),
         },
         { provide: BOSS, useValue: boss },
         JobQueueService,
