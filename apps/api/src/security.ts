@@ -8,7 +8,6 @@ export const SECURITY_HEADERS: Record<string, string> = {
   "referrer-policy": "strict-origin-when-cross-origin",
   "permissions-policy": "camera=(), microphone=(), geolocation=()",
   "cross-origin-opener-policy": "same-origin",
-  "cache-control": "no-store",
 };
 
 const STATE_CHANGING = new Set(["POST", "PUT", "PATCH", "DELETE"]);
@@ -38,5 +37,7 @@ export function registerSecurity(fastify: FastifyInstance, allowedOrigins: reado
 
   fastify.addHook("onSend", async (_req: FastifyRequest, reply: FastifyReply) => {
     for (const [k, v] of Object.entries(SECURITY_HEADERS)) reply.header(k, v);
+    // Private by default; routes that opt into caching (public profiles, reference data, SAD 20) keep theirs.
+    if (!reply.hasHeader("cache-control")) reply.header("cache-control", "no-store");
   });
 }

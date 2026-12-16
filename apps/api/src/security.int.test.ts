@@ -34,5 +34,6 @@ describe("security hooks", () => {
     expect(res.statusCode).toBe(201);
     expect(res.headers["strict-transport-security"]).toContain("max-age=31536000");
     expect(res.headers["x-content-type-options"]).toBe("nosniff");
+    expect(res.headers["cache-control"]).toBe("no-store");
   });
 });
