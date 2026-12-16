@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { ArrowLeft, ArrowRight, Trash2 } from "lucide-react";
+import { Icon } from "@astryxdesign/core/Icon";
 import { AspectRatio } from "@astryxdesign/core/AspectRatio";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
@@ -148,9 +150,9 @@ export default function PortfolioPage() {
               </AspectRatio>
               <Caption item={item} onSave={(c) => void saveCaption(item, c)} />
               <HStack gap={2}>
-                <Button label={`Move image ${index + 1} earlier`} size="sm" isDisabled={index === 0} onClick={() => move(index, -1)}>↑</Button>
-                <Button label={`Move image ${index + 1} later`} size="sm" isDisabled={index === items.length - 1} onClick={() => move(index, 1)}>↓</Button>
-                <Button label={`Delete image ${index + 1}`} size="sm" variant="destructive" onClick={() => remove(item)}>Delete</Button>
+                <Button label={`Move image ${index + 1} earlier`} size="sm" isIconOnly icon={<Icon icon={ArrowLeft} />} tooltip="Move earlier" isDisabled={index === 0} onClick={() => move(index, -1)} />
+                <Button label={`Move image ${index + 1} later`} size="sm" isIconOnly icon={<Icon icon={ArrowRight} />} tooltip="Move later" isDisabled={index === items.length - 1} onClick={() => move(index, 1)} />
+                <Button label={`Delete image ${index + 1}`} size="sm" variant="destructive" isIconOnly icon={<Icon icon={Trash2} />} tooltip="Delete" onClick={() => remove(item)} />
               </HStack>
             </VStack>
           </Card>

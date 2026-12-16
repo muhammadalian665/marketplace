@@ -61,7 +61,7 @@ test("an author drafts a book project, must verify email, then publishes it (FR-
   await expect(page.getByText("Open for illustrators")).toBeVisible();
   await expect(page.getByRole("heading", { name: "The full brief" })).toBeVisible();
 
-  await page.getByRole("link", { name: "← My book projects" }).click();
+  await page.getByRole("link", { name: "My book projects" }).click();
   await expect(page.getByRole("link", { name: title })).toBeVisible();
 
   // A visitor finds it in discovery and sees a teaser, not the brief (FR-PROJ-04, D-12).

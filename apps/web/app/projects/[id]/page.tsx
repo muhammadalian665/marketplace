@@ -9,6 +9,8 @@ import { Divider } from "@astryxdesign/core/Divider";
 import { Grid } from "@astryxdesign/core/Grid";
 import { HStack, StackItem, VStack } from "@astryxdesign/core/Layout";
 import { Link } from "@astryxdesign/core/Link";
+import { ArrowLeft } from "lucide-react";
+import { Icon } from "@astryxdesign/core/Icon";
 import { Heading, Text } from "@astryxdesign/core/Text";
 import { Token } from "@astryxdesign/core/Token";
 import { api, formatMoney, type Project, type ProjectInput, type ProjectTeaser, type ReferenceItem } from "@/lib/api";
@@ -116,7 +118,7 @@ function ProjectView() {
     return (
       <VStack gap={6}>
         <VStack gap={2}>
-          <Link href="/projects">← All projects</Link>
+          <Link href="/projects"><Icon icon={ArrowLeft} size="sm" /> All projects</Link>
           <Heading level={1}>{teaser.title}</Heading>
           <Text color="secondary">A picture-book project by {teaser.authorName}</Text>
         </VStack>
@@ -162,7 +164,7 @@ function ProjectView() {
   return (
     <VStack gap={6}>
       <VStack gap={2}>
-        <Link href="/my-projects">← My book projects</Link>
+        <Link href="/my-projects"><Icon icon={ArrowLeft} size="sm" /> My book projects</Link>
         <HStack gap={3} vAlign="center" wrap="wrap">
           <StackItem size="fill">
             <Heading level={1}>{p.title}</Heading>

@@ -1,6 +1,8 @@
 "use client";
 
+import { BookOpen, Compass, LogOut, Palette, UserRound } from "lucide-react";
 import { Button } from "@astryxdesign/core/Button";
+import { Icon } from "@astryxdesign/core/Icon";
 import { HStack } from "@astryxdesign/core/Layout";
 import { TopNavItem } from "@astryxdesign/core/TopNav";
 import { api } from "@/lib/api";
@@ -13,20 +15,21 @@ export function AccountNav() {
   if (!me)
     return (
       <HStack gap={2} vAlign="center">
-        <TopNavItem label="Find projects" href="/projects" />
+        <TopNavItem label="Find projects" href="/projects" icon={<Icon icon={Compass} />} />
         <TopNavItem label="Sign in" href="/sign-in" />
         <Button label="Join" variant="primary" href="/register" />
       </HStack>
     );
   return (
     <HStack gap={2} vAlign="center">
-      {me.role === "AUTHOR" && <TopNavItem label="My projects" href="/my-projects" />}
-      {me.role === "AUTHOR" && <TopNavItem label="My profile" href="/account/author-profile" />}
-      {me.role === "ILLUSTRATOR" && <TopNavItem label="Find projects" href="/projects" />}
-      {me.role === "ILLUSTRATOR" && <TopNavItem label="My profile" href="/account/illustrator-profile" />}
-      <TopNavItem label={me.displayName} href="/account" />
+      {me.role === "AUTHOR" && <TopNavItem label="My projects" href="/my-projects" icon={<Icon icon={BookOpen} />} />}
+      {me.role === "AUTHOR" && <TopNavItem label="My profile" href="/account/author-profile" icon={<Icon icon={Palette} />} />}
+      {me.role === "ILLUSTRATOR" && <TopNavItem label="Find projects" href="/projects" icon={<Icon icon={Compass} />} />}
+      {me.role === "ILLUSTRATOR" && <TopNavItem label="My profile" href="/account/illustrator-profile" icon={<Icon icon={Palette} />} />}
+      <TopNavItem label={me.displayName} href="/account" icon={<Icon icon={UserRound} />} />
       <Button
         label="Sign out"
+        icon={<Icon icon={LogOut} />}
         onClick={async () => {
           await api.signOut();
           // A full load clears any page state that belonged to the signed-in user.

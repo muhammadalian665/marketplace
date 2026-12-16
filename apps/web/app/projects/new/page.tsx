@@ -5,6 +5,8 @@ import { useState } from "react";
 import { Divider } from "@astryxdesign/core/Divider";
 import { VStack } from "@astryxdesign/core/Layout";
 import { Link } from "@astryxdesign/core/Link";
+import { ArrowLeft } from "lucide-react";
+import { Icon } from "@astryxdesign/core/Icon";
 import { Heading, Text } from "@astryxdesign/core/Text";
 import { api, type ProjectInput } from "@/lib/api";
 import { useMe } from "@/lib/use-me";
@@ -40,7 +42,7 @@ export default function NewProjectPage() {
   return (
     <VStack gap={6}>
       <VStack gap={1}>
-        <Link href="/my-projects">← My book projects</Link>
+        <Link href="/my-projects"><Icon icon={ArrowLeft} size="sm" /> My book projects</Link>
         <Heading level={1}>Start a new book</Heading>
         <Text color="secondary">This is saved as a draft. Nobody else sees it until you publish.</Text>
       </VStack>
