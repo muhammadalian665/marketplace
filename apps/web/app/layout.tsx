@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { AccountNav } from "@/components/account-nav";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -15,8 +16,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <header className="site-header">
           <nav aria-label="Main">
             <Link className="brand" href="/">Illustrated Book Marketplace</Link>
-            <Link href="/account">Account</Link>
-            <Link href="/sign-in">Sign in</Link>
+            <AccountNav />
           </nav>
         </header>
         <main id="main">{children}</main>
