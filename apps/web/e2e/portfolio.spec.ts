@@ -20,7 +20,7 @@ test("an illustrator uploads, captions and deletes a portfolio image", async ({ 
 
   await page.goto("/account/portfolio");
   await expect(page.getByText("0 of 20 images")).toBeVisible();
-  await page.locator("#files").setInputFiles(fileURLToPath(new URL("./fixtures/sample.png", import.meta.url)));
+  await page.locator("input[type=file]").setInputFiles(fileURLToPath(new URL("./fixtures/sample.png", import.meta.url)));
 
   // The worker screens and publishes it; the page polls until the thumbnail appears.
   const thumb = page.getByRole("img", { name: "Portfolio image 1" });
@@ -53,6 +53,9 @@ test("the browser refuses non-image files before uploading", async ({ page }) =>
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByRole("heading", { name: "Your account" })).toBeVisible();
   await page.goto("/account/portfolio");
-  await page.locator("#files").setInputFiles({ name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("hello") });
-  await expect(page.getByRole("alert").filter({ hasText: "Only JPEG, PNG and WebP" })).toBeVisible();
+  await page.locator("input[type=file]").setInputFiles({ name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("hello") });
+  const refusal = '"notes.txt" is not an accepted file type';
+  await expect(page.getByText(refusal).first()).toBeVisible();
+  // Also announced to screen readers.
+  await expect(page.getByRole("alert").filter({ hasText: refusal })).toHaveCount(1);
 });
