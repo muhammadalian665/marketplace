@@ -72,6 +72,37 @@ export interface SessionSummary {
   current: boolean;
 }
 
+export type ProjectStatus = "DRAFT" | "OPEN" | "MATCHED" | "CLOSED";
+export type ProjectVisibility = "PUBLIC" | "PRIVATE";
+
+/** What an author writes about a book project (FR-PROJ-01). */
+export interface ProjectInput {
+  title: string;
+  publicSummary: string;
+  brief: string;
+  ageGroupId: string;
+  genreId: string;
+  styleIds: string[];
+  pageCount: number;
+  budgetMin: MoneyJson;
+  budgetMax: MoneyJson;
+  /** Delivery date "YYYY-MM-DD". */
+  deadline: string;
+  visibility: ProjectVisibility;
+}
+
+export interface Project extends ProjectInput {
+  id: string;
+  authorId: string;
+  status: ProjectStatus;
+  moderationStatus: "VISIBLE" | "UNDER_REVIEW" | "HIDDEN";
+  closeReason: string | null;
+  publishedAt: string | null;
+  version: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface ReferenceItem {
   id: string;
   slug: string;
@@ -196,6 +227,12 @@ export const api = {
   startMfaEnrollment: () => send<{ secret: string; provisioningUri: string }>("POST", "/me/mfa/enrollment"),
   confirmMfaEnrollment: (code: string) => send<{ recoveryCodes: string[] }>("POST", "/me/mfa/enrollment/confirmation", { code }),
 
+  myProjects: () => get<{ items: Project[] }>("/me/projects"),
+  project: (id: string) => get<Project>(`/projects/${encodeURIComponent(id)}`),
+  createProject: (b: ProjectInput) => send<Project>("POST", "/projects", b as unknown as Json),
+  editProject: (id: string, b: Partial<ProjectInput>, version: number) =>
+    request<Project>(`/projects/${encodeURIComponent(id)}`, { method: "PATCH", body: b as unknown as Json, headers: { "if-match": `"${version}"` } }).then((r) => r.data),
+  publishProject: (id: string) => send<Project>("POST", `/projects/${encodeURIComponent(id)}/publication`),
   reference: (kind: "styles" | "genres" | "age-groups") => get<{ items: ReferenceItem[] }>(`/reference/${kind}`),
 
   authorProfile: () => get<AuthorProfile>("/me/author-profile"),
