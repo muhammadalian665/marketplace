@@ -1,12 +1,17 @@
 "use client";
 
-import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
+import { Banner } from "@astryxdesign/core/Banner";
+import { Button } from "@astryxdesign/core/Button";
+import { Divider } from "@astryxdesign/core/Divider";
+import { FormLayout } from "@astryxdesign/core/FormLayout";
+import { HStack, VStack } from "@astryxdesign/core/Layout";
+import { Heading, Text } from "@astryxdesign/core/Text";
+import { Token } from "@astryxdesign/core/Token";
 import { api } from "@/lib/api";
 import { useMe } from "@/lib/use-me";
-import { describeError, Field, FormMessage } from "@/components/form";
-
-const zones = typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("timeZone") : ["UTC"];
+import { describeError, Field, FormMessage, SelectField } from "@/components/form";
+import { SettingsSection } from "@/components/settings-section";
 
 /** GET and PATCH /me: name and time zone; timestamps show in the user's zone (D-02). */
 export default function AccountPage() {
@@ -14,8 +19,12 @@ export default function AccountPage() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ error?: string; ok?: string }>({});
   const [fields, setFields] = useState<Record<string, string>>({});
+  const zones = useMemo(
+    () => (typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("timeZone") : ["UTC"]).map((z) => ({ value: z, label: z })),
+    [],
+  );
 
-  if (loading || !me) return <p role="status">Loading…</p>;
+  if (loading || !me) return <Text role="status">Loading…</Text>;
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -37,27 +46,36 @@ export default function AccountPage() {
   }
 
   return (
-    <section className="stack" style={{ maxWidth: 640 }}>
-      <h1>Your account</h1>
+    <VStack gap={6}>
+      <Heading level={1}>Your account</Heading>
       {!me.emailVerified && (
-        <p className="alert alert-error" role="status">
-          Please confirm your email address. Until then you can edit your profile, but not publish, apply, invite or message.
-        </p>
+        <Banner
+          role="status"
+          status="warning"
+          title="Please confirm your email address."
+          description="Until then you can edit your profile, but not publish, apply, invite or message."
+        />
       )}
-      <form className="card stack" onSubmit={onSubmit} noValidate>
-        <FormMessage error={msg.error} ok={msg.ok} />
-        <p><strong>Email:</strong> {me.email} <span className="tag">{me.role.toLowerCase()}</span></p>
-        <Field label="Name shown to others" name="displayName" defaultValue={me.displayName} maxLength={120} required error={fields.displayName} />
-        <div>
-          <label htmlFor="tz">Time zone</label>
-          <select id="tz" name="timeZone" defaultValue={me.timeZone}>
-            {zones.map((z) => <option key={z} value={z}>{z}</option>)}
-          </select>
-          {fields.timeZone && <p className="field-error">{fields.timeZone}</p>}
-        </div>
-        <button className="btn btn-primary" disabled={busy}>{busy ? "Saving…" : "Save"}</button>
-      </form>
-      <p><Link href="/account/security">Security: sessions and multi-factor sign-in</Link></p>
-    </section>
+      <Divider />
+      <SettingsSection title="Basic information" description="Your sign-in email, and the name and time zone others see.">
+        <form onSubmit={onSubmit} noValidate>
+          <VStack gap={4}>
+            <FormMessage error={msg.error} ok={msg.ok} />
+            <HStack gap={2} vAlign="center" wrap="wrap">
+              <Text weight="semibold">Email</Text>
+              <Text>{me.email}</Text>
+              <Token label={me.role.toLowerCase()} size="sm" color="blue" />
+            </HStack>
+            <FormLayout>
+              <Field label="Name shown to others" name="displayName" defaultValue={me.displayName} maxLength={120} required error={fields.displayName} />
+              <SelectField label="Time zone" name="timeZone" options={zones} defaultValue={me.timeZone} error={fields.timeZone} />
+            </FormLayout>
+            <HStack>
+              <Button type="submit" label="Save" variant="primary" isLoading={busy} />
+            </HStack>
+          </VStack>
+        </form>
+      </SettingsSection>
+    </VStack>
   );
 }
