@@ -6,6 +6,7 @@ import { RegisterUser } from "../application/register-user.js";
 import { VerifyEmail } from "../application/verify-email.js";
 import { SignIn, SignOut } from "../application/sign-in.js";
 import { ConfirmPasswordReset, RequestPasswordReset } from "../application/password-reset.js";
+import { ManageSessions } from "../application/manage-sessions.js";
 import { AuthenticateSession } from "../application/authenticate-session.js";
 import { RATE_LIMITER, type RateLimiter } from "@ibm/platform";
 import { AUTHENTICATE_SESSION, SessionGuard } from "../interface/session.guard.js";
@@ -13,11 +14,11 @@ import { BlockAllPendingDeletion, RateLimitedSignInAttempts } from "./sign-in-ad
 import { Argon2PasswordHasher } from "./argon2-hasher.js";
 import { CryptoTokenFactory } from "./crypto-tokens.js";
 import { PrismaIdentityStore } from "./prisma-identity-store.js";
-import { CONFIRM_PASSWORD_RESET, IdentityController, MeController, REGISTER_USER, REQUEST_PASSWORD_RESET, SIGN_IN, SIGN_OUT, VERIFY_EMAIL } from "../interface/identity.controller.js";
+import { CONFIRM_PASSWORD_RESET, IdentityController, MANAGE_SESSIONS, MeController, SessionsController, REGISTER_USER, REQUEST_PASSWORD_RESET, SIGN_IN, SIGN_OUT, VERIFY_EMAIL } from "../interface/identity.controller.js";
 
 /** Identity module wiring. Expects PRISMA, CONFIG and CLOCK to be provided globally. */
 @Module({
-  controllers: [IdentityController, MeController],
+  controllers: [IdentityController, SessionsController, MeController],
   providers: [
     {
       provide: REGISTER_USER,
@@ -57,6 +58,11 @@ import { CONFIRM_PASSWORD_RESET, IdentityController, MeController, REGISTER_USER
       inject: [PRISMA, CLOCK],
       useFactory: (db: PrismaClient, clock: Clock) =>
         new ConfirmPasswordReset(new PrismaIdentityStore(db), new Argon2PasswordHasher(), new CryptoTokenFactory(), clock),
+    },
+    {
+      provide: MANAGE_SESSIONS,
+      inject: [PRISMA, CLOCK],
+      useFactory: (db: PrismaClient, clock: Clock) => new ManageSessions(new PrismaIdentityStore(db), clock),
     },
     SessionGuard,
   ],

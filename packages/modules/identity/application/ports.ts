@@ -59,6 +59,16 @@ export interface IdentityUnitOfWork {
   /** Also invalidates every other unused reset token of the user. */
   setPassword(userId: string, passwordHash: string, at: Date): Promise<{ email: string; displayName: string }>;
   revokeAllSessions(userId: string, at: Date): Promise<number>;
+  listActiveSessions(userId: string, now: Date): Promise<SessionSummary[]>;
+  /** Revokes only if the session belongs to the user; returns whether one was revoked. */
+  revokeOwnSession(userId: string, sessionId: string, at: Date): Promise<boolean>;
+}
+
+export interface SessionSummary {
+  id: string;
+  createdAt: Date;
+  lastSeenAt: Date;
+  userAgent: string | null;
 }
 
 export interface SessionWithUser {

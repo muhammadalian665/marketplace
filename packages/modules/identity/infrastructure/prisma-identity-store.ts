@@ -1,7 +1,7 @@
 import { Prisma, type PrismaClient, type Tx } from "@ibm/db";
 import { writeOutbox } from "@ibm/platform";
 import { EmailTakenError } from "../application/errors.js";
-import type { IdentityStore, IdentityUnitOfWork, NewSessionRecord, NewUserRecord, OutgoingEvent, SessionWithUser, SignInUser } from "../application/ports.js";
+import type { IdentityStore, IdentityUnitOfWork, NewSessionRecord, NewUserRecord, OutgoingEvent, SessionSummary, SessionWithUser, SignInUser } from "../application/ports.js";
 
 class PrismaIdentityUnitOfWork implements IdentityUnitOfWork {
   constructor(private readonly tx: Tx) {}
@@ -102,6 +102,18 @@ class PrismaIdentityUnitOfWork implements IdentityUnitOfWork {
 
   async revokeAllSessions(userId: string, at: Date): Promise<number> {
     return (await this.tx.session.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: at } })).count;
+  }
+
+  async listActiveSessions(userId: string, now: Date): Promise<SessionSummary[]> {
+    return this.tx.session.findMany({
+      where: { userId, revokedAt: null, idleExpiresAt: { gt: now }, absoluteExpiresAt: { gt: now } },
+      select: { id: true, createdAt: true, lastSeenAt: true, userAgent: true },
+      orderBy: { lastSeenAt: "desc" },
+    });
+  }
+
+  async revokeOwnSession(userId: string, sessionId: string, at: Date): Promise<boolean> {
+    return (await this.tx.session.updateMany({ where: { id: sessionId, userId, revokedAt: null }, data: { revokedAt: at } })).count === 1;
   }
 
   async emit(events: OutgoingEvent[]): Promise<void> {

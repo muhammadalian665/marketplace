@@ -1,10 +1,11 @@
-import { Body, Controller, Delete, Get, HttpCode, Inject, Post, Req, Res, UseGuards } from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post, Req, Res, UseGuards } from "@nestjs/common";
 import { z } from "zod";
 import { parseInput, RATE_LIMITER, RATE_LIMITS, type RateLimiter } from "@ibm/platform";
 import { RegisterUser } from "../application/register-user.js";
 import { VerifyEmail } from "../application/verify-email.js";
 import { SignIn, SignOut } from "../application/sign-in.js";
 import { ConfirmPasswordReset, RequestPasswordReset } from "../application/password-reset.js";
+import { ManageSessions } from "../application/manage-sessions.js";
 import type { Principal } from "../application/authenticate-session.js";
 import { clearedSessionCookie, readSessionCookie, sessionCookie } from "./session-cookie.js";
 import { CurrentPrincipal, SessionGuard } from "./session.guard.js";
@@ -16,6 +17,9 @@ export const SIGN_OUT = Symbol.for("ibm.identity.SignOut");
 export const REQUEST_PASSWORD_RESET = Symbol.for("ibm.identity.RequestPasswordReset");
 export const CONFIRM_PASSWORD_RESET = Symbol.for("ibm.identity.ConfirmPasswordReset");
 
+export const MANAGE_SESSIONS = Symbol.for("ibm.identity.ManageSessions");
+
+const sessionIdSchema = z.string().uuid();
 const resetRequestSchema = z.object({ email: z.string().trim().max(254) }).strict();
 const resetConfirmSchema = z.object({ token: z.string().min(1).max(200), newPassword: z.string().min(1).max(512) }).strict();
 
@@ -110,6 +114,24 @@ export class IdentityController {
     const token = readSessionCookie(req.headers.cookie);
     if (token) await this.signOut.execute(token);
     reply.header("set-cookie", clearedSessionCookie());
+  }
+}
+
+/** GET /auth/sessions and DELETE /auth/sessions/{id} (FR-AUTH-06). */
+@Controller("auth/sessions")
+@UseGuards(SessionGuard)
+export class SessionsController {
+  constructor(@Inject(MANAGE_SESSIONS) private readonly sessions: ManageSessions) {}
+
+  @Get()
+  async list(@CurrentPrincipal() p: Principal) {
+    return { items: await this.sessions.list(p.userId, p.sessionId) };
+  }
+
+  @Delete(":id")
+  @HttpCode(204)
+  async revoke(@CurrentPrincipal() p: Principal, @Param("id") id: string): Promise<void> {
+    await this.sessions.revoke(p.userId, parseInput(sessionIdSchema, id));
   }
 }
 
