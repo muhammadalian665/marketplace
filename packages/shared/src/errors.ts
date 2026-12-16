@@ -1,7 +1,7 @@
 /** Domain errors map to RFC 9457 problems at the HTTP edge (SAD section 21). */
 export abstract class DomainError extends Error {
   abstract readonly type: string;
-  abstract readonly status: 401 | 403 | 404 | 409 | 422 | 429;
+  abstract readonly status: 401 | 403 | 404 | 409 | 412 | 422 | 429;
 }
 export class IllegalTransitionError extends DomainError {
   readonly type = "illegal-transition";
@@ -43,5 +43,14 @@ export class RateLimitedError extends DomainError {
   readonly status = 429 as const;
   constructor(readonly retryAfterSeconds: number) {
     super("Too many requests. Try again later.");
+  }
+}
+
+/** 412: the If-Match version is stale (SDD 5.1). */
+export class StaleVersionError extends DomainError {
+  readonly type = "precondition-failed";
+  readonly status = 412 as const;
+  constructor() {
+    super("The resource has changed. Reload and try again.");
   }
 }

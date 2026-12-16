@@ -16,3 +16,19 @@ export function money(amountMinor: bigint | number, currency: Currency): Money {
 export function isCurrency(v: string): v is Currency {
   return (SUPPORTED_CURRENCIES as readonly string[]).includes(v);
 }
+
+/** API shape of money (SDD 5.1): minor units as a JSON number, plus the ISO 4217 code. */
+export interface MoneyJson {
+  amountMinor: number;
+  currency: Currency;
+}
+
+export function moneyToJson(m: Money | null): MoneyJson | null {
+  if (!m) return null;
+  if (m.amountMinor > BigInt(Number.MAX_SAFE_INTEGER)) throw new RangeError("Amount too large for JSON");
+  return { amountMinor: Number(m.amountMinor), currency: m.currency };
+}
+
+export function moneyFromJson(j: MoneyJson | null | undefined): Money | null {
+  return j ? money(BigInt(j.amountMinor), j.currency) : null;
+}
