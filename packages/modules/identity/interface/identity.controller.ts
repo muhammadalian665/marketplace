@@ -6,6 +6,7 @@ import { VerifyEmail } from "../application/verify-email.js";
 import { SignIn, SignOut } from "../application/sign-in.js";
 import { ConfirmPasswordReset, RequestPasswordReset } from "../application/password-reset.js";
 import { ManageSessions } from "../application/manage-sessions.js";
+import { MfaEnrollment } from "../application/mfa-enrollment.js";
 import type { Principal } from "../application/authenticate-session.js";
 import { clearedSessionCookie, readSessionCookie, sessionCookie } from "./session-cookie.js";
 import { CurrentPrincipal, SessionGuard } from "./session.guard.js";
@@ -19,6 +20,9 @@ export const CONFIRM_PASSWORD_RESET = Symbol.for("ibm.identity.ConfirmPasswordRe
 
 export const MANAGE_SESSIONS = Symbol.for("ibm.identity.ManageSessions");
 
+export const MFA_ENROLLMENT = Symbol.for("ibm.identity.MfaEnrollment");
+
+const mfaCodeSchema = z.object({ code: z.string().trim().max(20) }).strict();
 const sessionIdSchema = z.string().uuid();
 const resetRequestSchema = z.object({ email: z.string().trim().max(254) }).strict();
 const resetConfirmSchema = z.object({ token: z.string().min(1).max(200), newPassword: z.string().min(1).max(512) }).strict();
@@ -132,6 +136,25 @@ export class SessionsController {
   @HttpCode(204)
   async revoke(@CurrentPrincipal() p: Principal, @Param("id") id: string): Promise<void> {
     await this.sessions.revoke(p.userId, parseInput(sessionIdSchema, id));
+  }
+}
+
+/** TOTP enrollment for the signed-in user (FR-AUTH-05). */
+@Controller("me/mfa")
+@UseGuards(SessionGuard)
+export class MfaController {
+  constructor(@Inject(MFA_ENROLLMENT) private readonly enrollment: MfaEnrollment) {}
+
+  @Post("enrollment")
+  @HttpCode(201)
+  start(@CurrentPrincipal() p: Principal) {
+    return this.enrollment.start(p.userId);
+  }
+
+  @Post("enrollment/confirmation")
+  @HttpCode(200)
+  confirm(@CurrentPrincipal() p: Principal, @Body() body: unknown) {
+    return this.enrollment.confirm(p.userId, p.sessionId, parseInput(mfaCodeSchema, body).code);
   }
 }
 

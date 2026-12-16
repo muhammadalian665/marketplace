@@ -62,6 +62,15 @@ export interface IdentityUnitOfWork {
   listActiveSessions(userId: string, now: Date): Promise<SessionSummary[]>;
   /** Revokes only if the session belongs to the user; returns whether one was revoked. */
   revokeOwnSession(userId: string, sessionId: string, at: Date): Promise<boolean>;
+  getUserEmail(userId: string): Promise<string | null>;
+  /** Locks the row for the rest of the transaction. */
+  getMfaSecret(userId: string): Promise<{ secretEncrypted: string; confirmedAt: Date | null } | null>;
+  savePendingMfaSecret(userId: string, secretEncrypted: string): Promise<void>;
+  confirmMfa(userId: string, at: Date): Promise<void>;
+  replaceRecoveryCodes(userId: string, hashes: string[], idFor: () => string): Promise<void>;
+  /** Marks one unused code as used; returns whether a code matched. */
+  useRecoveryCode(userId: string, codeHash: string, at: Date): Promise<boolean>;
+  markSessionMfaVerified(sessionId: string): Promise<void>;
 }
 
 export interface SessionSummary {

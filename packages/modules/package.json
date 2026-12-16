@@ -32,6 +32,7 @@
     "./discovery": "./discovery/index.ts",
     "./moderation": "./moderation/index.ts",
     "./administration": "./administration/index.ts",
-    "./privacy": "./privacy/index.ts"
+    "./privacy": "./privacy/index.ts",
+    "./identity/testing": "./identity/testing.ts"
   }
 }

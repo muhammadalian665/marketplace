@@ -9,6 +9,7 @@ export * from "./application/sign-in.js";
 export * from "./application/authenticate-session.js";
 export * from "./application/password-reset.js";
 export * from "./application/manage-sessions.js";
+export * from "./application/mfa-enrollment.js";
 export { Argon2PasswordHasher } from "./infrastructure/argon2-hasher.js";
 export { CryptoTokenFactory } from "./infrastructure/crypto-tokens.js";
 export { PrismaIdentityStore } from "./infrastructure/prisma-identity-store.js";

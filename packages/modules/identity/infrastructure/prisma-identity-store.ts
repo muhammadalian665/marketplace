@@ -116,6 +116,42 @@ class PrismaIdentityUnitOfWork implements IdentityUnitOfWork {
     return (await this.tx.session.updateMany({ where: { id: sessionId, userId, revokedAt: null }, data: { revokedAt: at } })).count === 1;
   }
 
+  async getUserEmail(userId: string): Promise<string | null> {
+    return (await this.tx.user.findUnique({ where: { id: userId }, select: { email: true } }))?.email ?? null;
+  }
+
+  async getMfaSecret(userId: string) {
+    const rows = await this.tx.$queryRaw<{ secret_encrypted: string; confirmed_at: Date | null }[]>`
+      SELECT secret_encrypted, confirmed_at FROM mfa_secrets WHERE user_id = ${userId}::uuid FOR UPDATE`;
+    const r = rows[0];
+    return r ? { secretEncrypted: r.secret_encrypted, confirmedAt: r.confirmed_at } : null;
+  }
+
+  async savePendingMfaSecret(userId: string, secretEncrypted: string): Promise<void> {
+    await this.tx.mfaSecret.upsert({
+      where: { userId },
+      create: { userId, secretEncrypted },
+      update: { secretEncrypted, confirmedAt: null },
+    });
+  }
+
+  async confirmMfa(userId: string, at: Date): Promise<void> {
+    await this.tx.mfaSecret.update({ where: { userId }, data: { confirmedAt: at } });
+  }
+
+  async replaceRecoveryCodes(userId: string, hashes: string[], idFor: () => string): Promise<void> {
+    await this.tx.mfaRecoveryCode.deleteMany({ where: { userId } });
+    await this.tx.mfaRecoveryCode.createMany({ data: hashes.map((codeHash) => ({ id: idFor(), userId, codeHash })) });
+  }
+
+  async useRecoveryCode(userId: string, codeHash: string, at: Date): Promise<boolean> {
+    return (await this.tx.mfaRecoveryCode.updateMany({ where: { userId, codeHash, usedAt: null }, data: { usedAt: at } })).count === 1;
+  }
+
+  async markSessionMfaVerified(sessionId: string): Promise<void> {
+    await this.tx.session.update({ where: { id: sessionId }, data: { mfaVerified: true } });
+  }
+
   async emit(events: OutgoingEvent[]): Promise<void> {
     await writeOutbox(this.tx, events);
   }
