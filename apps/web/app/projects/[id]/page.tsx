@@ -11,7 +11,8 @@ import { HStack, StackItem, VStack } from "@astryxdesign/core/Layout";
 import { Link } from "@astryxdesign/core/Link";
 import { Heading, Text } from "@astryxdesign/core/Text";
 import { Token } from "@astryxdesign/core/Token";
-import { api, formatMoney, type Project, type ProjectInput, type ReferenceItem } from "@/lib/api";
+import { api, formatMoney, type Project, type ProjectInput, type ProjectTeaser, type ReferenceItem } from "@/lib/api";
+import { useMe } from "@/lib/use-me";
 import { describeError, FormMessage } from "@/components/form";
 import { ProjectForm } from "@/components/project-form";
 import { formatDate, PROJECT_STATUS, topLevelFields } from "@/lib/project-labels";
@@ -29,8 +30,11 @@ function Fact({ label, value }: { label: string; value: string }) {
   );
 }
 
-/** A published project, read-only until versioned edits arrive (FR-PROJ-03). */
-function Overview({ p, names }: { p: Project; names: Names }) {
+/**
+ * A published project as the caller may see it: the owner (read-only until versioned edits,
+ * FR-PROJ-03), an approved illustrator (full brief) or anyone else (teaser, FR-PROJ-04).
+ */
+function Overview({ p, names, cta }: { p: ProjectTeaser & { visibility?: Project["visibility"] }; names: Names; cta?: React.ReactNode }) {
   return (
     <VStack gap={6}>
       <Card variant="blue" padding={8}>
@@ -47,21 +51,48 @@ function Overview({ p, names }: { p: Project; names: Names }) {
         <Fact label="Deliver by" value={formatDate(p.deadline)} />
         <Fact label="Age group" value={names.get(p.ageGroupId) ?? ""} />
         <Fact label="Genre" value={names.get(p.genreId) ?? ""} />
-        <Fact label="Visibility" value={p.visibility === "PUBLIC" ? "Public" : "Private, by invitation"} />
+        {p.visibility ? (
+          <Fact label="Visibility" value={p.visibility === "PUBLIC" ? "Public" : "Private, by invitation"} />
+        ) : (
+          <Fact label="Author" value={p.authorName} />
+        )}
       </Grid>
       <Divider />
-      <VStack gap={2}>
-        <Heading level={2}>The full brief</Heading>
-        <Text style={preLine}>{p.brief}</Text>
-      </VStack>
+      {p.brief !== undefined ? (
+        <VStack gap={2}>
+          <Heading level={2}>The full brief</Heading>
+          <Text style={preLine}>{p.brief}</Text>
+        </VStack>
+      ) : (
+        cta
+      )}
     </VStack>
   );
+}
+
+/** What a caller who cannot read the brief is told, depending on who they are (D-12). */
+function TeaserPrompt() {
+  const { me } = useMe({ required: false });
+  if (!me)
+    return (
+      <Banner status="info" title="Illustrators: sign in to read the full brief."
+        description="Approved illustrators see the whole story, the mood and the must-have scenes."
+        endContent={<Button label="Sign in" variant="primary" href="/sign-in" />} />
+    );
+  if (me.role === "ILLUSTRATOR")
+    return (
+      <Banner status="info" title="The full brief opens once your profile is approved."
+        description="Finish your profile and portfolio, then submit it for review."
+        endContent={<Button label="My profile" href="/account/illustrator-profile" />} />
+    );
+  return <Banner status="info" title="Only illustrators can read the full brief." />;
 }
 
 function ProjectView() {
   const id = String(useParams<{ id: string }>().id);
   const created = useSearchParams().get("created") === "1";
   const [p, setP] = useState<Project | null>(null);
+  const [teaser, setTeaser] = useState<ProjectTeaser | null>(null);
   const [names, setNames] = useState<Names>(new Map());
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(created ? "Draft saved. Publish it when you are ready for illustrators to see it." : null);
@@ -71,13 +102,27 @@ function ProjectView() {
   const [formKey, setFormKey] = useState(0);
 
   useEffect(() => {
-    api.project(id).then(setP, (e) => setError(describeError(e).message));
+    api.project(id).then(
+      (r) => (r.access === "owner" ? setP(r) : setTeaser(r as unknown as ProjectTeaser)),
+      (e) => setError(describeError(e).message),
+    );
     Promise.all([api.reference("styles"), api.reference("genres"), api.reference("age-groups")]).then((lists) =>
       setNames(new Map(lists.flatMap((l) => l.items.map((i: ReferenceItem) => [i.id, i.name] as const)))),
     );
   }, [id]);
 
   if (error) return <FormMessage error={error} />;
+  if (teaser)
+    return (
+      <VStack gap={6}>
+        <VStack gap={2}>
+          <Link href="/projects">← All projects</Link>
+          <Heading level={1}>{teaser.title}</Heading>
+          <Text color="secondary">A picture-book project by {teaser.authorName}</Text>
+        </VStack>
+        <Overview p={teaser} names={names} cta={<TeaserPrompt />} />
+      </VStack>
+    );
   if (!p) return <Text role="status">Loading…</Text>;
 
   async function save(input: ProjectInput) {
@@ -117,7 +162,7 @@ function ProjectView() {
   return (
     <VStack gap={6}>
       <VStack gap={2}>
-        <Link href="/projects">← My book projects</Link>
+        <Link href="/my-projects">← My book projects</Link>
         <HStack gap={3} vAlign="center" wrap="wrap">
           <StackItem size="fill">
             <Heading level={1}>{p.title}</Heading>
@@ -142,7 +187,7 @@ function ProjectView() {
       ) : (
         <>
           <FormMessage error={formError} />
-          <Overview p={p} names={names} />
+          <Overview p={{ ...p, access: "owner", authorName: "" }} names={names} />
         </>
       )}
     </VStack>

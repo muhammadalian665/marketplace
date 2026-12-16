@@ -28,14 +28,15 @@ async function pick(page: Page, label: string) {
   await page.getByRole("option").first().click();
 }
 
-test("an author drafts a book project, must verify email, then publishes it (FR-PROJ-01, FR-PROJ-02)", async ({ page }) => {
+test("an author drafts a book project, must verify email, then publishes it (FR-PROJ-01, FR-PROJ-02)", async ({ page, browser, baseURL }) => {
   const email = await newAuthor(page);
+  const title = `The Lighthouse Cat ${Date.now()}`;
 
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "My projects" }).click();
   await expect(page.getByRole("heading", { name: "Your first book starts here" })).toBeVisible();
   await page.getByRole("link", { name: "Start a new book" }).first().click();
 
-  await page.getByLabel("Book title").fill("The Lighthouse Cat");
+  await page.getByLabel("Book title").fill(title);
   await page.getByLabel("Public summary").fill("A picture book about a cat who keeps a lighthouse.");
   await page.getByLabel("Full brief").fill("Thirty-two pages of night seas, warm lamplight and one very brave cat.");
   await pick(page, "Age group");
@@ -48,7 +49,7 @@ test("an author drafts a book project, must verify email, then publishes it (FR-
   await page.getByLabel("Delivery date").press("Enter");
   await page.getByRole("button", { name: "Save draft" }).click();
 
-  await expect(page.getByRole("heading", { name: "The Lighthouse Cat" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: title })).toBeVisible();
   await expect(page.getByText("Only you can see this draft.")).toBeVisible();
 
   await page.getByRole("button", { name: "Publish project" }).click();
@@ -61,7 +62,17 @@ test("an author drafts a book project, must verify email, then publishes it (FR-
   await expect(page.getByRole("heading", { name: "The full brief" })).toBeVisible();
 
   await page.getByRole("link", { name: "← My book projects" }).click();
-  await expect(page.getByRole("link", { name: /The Lighthouse Cat/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: title })).toBeVisible();
+
+  // A visitor finds it in discovery and sees a teaser, not the brief (FR-PROJ-04, D-12).
+  const visitor = await browser.newPage({ baseURL });
+  await visitor.goto("/projects");
+  await expect(visitor.getByRole("heading", { name: "Stories looking for pictures" })).toBeVisible();
+  await visitor.getByRole("link", { name: title }).click();
+  await expect(visitor.getByRole("heading", { name: title })).toBeVisible();
+  await expect(visitor.getByText("Illustrators: sign in to read the full brief.")).toBeVisible();
+  await expect(visitor.getByRole("heading", { name: "The full brief" })).toHaveCount(0);
+  await visitor.close();
 });
 
 test("the project form shows field errors next to the inputs", async ({ page }) => {

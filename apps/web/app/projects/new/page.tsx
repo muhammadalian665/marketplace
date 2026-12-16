@@ -40,7 +40,7 @@ export default function NewProjectPage() {
   return (
     <VStack gap={6}>
       <VStack gap={1}>
-        <Link href="/projects">← My book projects</Link>
+        <Link href="/my-projects">← My book projects</Link>
         <Heading level={1}>Start a new book</Heading>
         <Text color="secondary">This is saved as a draft. Nobody else sees it until you publish.</Text>
       </VStack>
