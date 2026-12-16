@@ -9,3 +9,4 @@ export * from "./application/public-illustrators.js";
 export { PrismaProfilesStore } from "./infrastructure/prisma-profiles-store.js";
 export { ProfilesModule } from "./infrastructure/profiles.module.js";
 export { AUTHOR_PROFILES } from "./interface/author-profile.controller.js";
+export { ILLUSTRATOR_PROFILES } from "./interface/illustrator-profile.controller.js";

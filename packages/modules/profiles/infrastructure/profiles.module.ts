@@ -42,6 +42,6 @@ import { PrismaProfilesStore } from "./prisma-profiles-store.js";
         new PublicIllustrators(new PrismaProfilesStore(db), new Portfolio(new PrismaProfilesStore(db), media), new PublicAccounts(new PrismaIdentityStore(db)), ref),
     },
   ],
-  exports: [PORTFOLIO, AUTHOR_PROFILES],
+  exports: [PORTFOLIO, AUTHOR_PROFILES, ILLUSTRATOR_PROFILES],
 })
 export class ProfilesModule {}
