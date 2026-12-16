@@ -1,19 +1,10 @@
 "use client";
 
-import { useId, useMemo } from "react";
+import { useMemo } from "react";
 import { countries } from "@/lib/countries";
+import { SelectField } from "@/components/form";
 
 export function CountrySelect({ name, defaultValue, error }: { name: string; defaultValue: string | null; error?: string }) {
-  const id = useId();
-  const list = useMemo(() => countries(), []);
-  return (
-    <div>
-      <label htmlFor={id}>Country</label>
-      <select id={id} name={name} defaultValue={defaultValue ?? ""} aria-invalid={error ? true : undefined}>
-        <option value="">Choose a country</option>
-        {list.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
-      </select>
-      {error && <p className="field-error">{error}</p>}
-    </div>
-  );
+  const options = useMemo(() => countries().map((c) => ({ value: c.code, label: c.name })), []);
+  return <SelectField label="Country" name={name} options={options} defaultValue={defaultValue} placeholder="Choose a country" error={error} />;
 }

@@ -2,6 +2,8 @@
 
 import { useState, type ReactNode } from "react";
 import { Banner } from "@astryxdesign/core/Banner";
+import { Selector } from "@astryxdesign/core/Selector";
+import { TextArea } from "@astryxdesign/core/TextArea";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { ApiError } from "@/lib/api";
 
@@ -40,6 +42,59 @@ export function Field({ label, name, type = "text", autoComplete, required, defa
       onChange={setValue}
       status={error ? { type: "error", message: error } : undefined}
       {...native}
+    />
+  );
+}
+
+/** Astryx Selector that submits through FormData; long lists get a search box. */
+export function SelectField({ label, name, options, defaultValue, placeholder, hint, error, isLabelHidden }: {
+  label: string;
+  name: string;
+  options: { value: string; label: string }[];
+  defaultValue?: string | null;
+  placeholder?: string;
+  hint?: string;
+  error?: string;
+  isLabelHidden?: boolean;
+}) {
+  const [value, setValue] = useState<string | undefined>(defaultValue || undefined);
+  return (
+    <Selector
+      label={label}
+      htmlName={name}
+      options={options}
+      value={value}
+      onChange={(v) => setValue(v ?? undefined)}
+      placeholder={placeholder}
+      description={hint}
+      isLabelHidden={isLabelHidden}
+      hasSearch={options.length > 12}
+      status={error ? { type: "error", message: error } : undefined}
+    />
+  );
+}
+
+/** Astryx TextArea that submits through FormData. */
+export function TextAreaField({ label, name, defaultValue, hint, error, maxLength, rows }: {
+  label: string;
+  name: string;
+  defaultValue?: string | null;
+  hint?: string;
+  error?: string;
+  maxLength?: number;
+  rows?: number;
+}) {
+  const [value, setValue] = useState(defaultValue ?? "");
+  return (
+    <TextArea
+      label={label}
+      htmlName={name}
+      value={value}
+      onChange={setValue}
+      description={hint}
+      maxLength={maxLength}
+      rows={rows}
+      status={error ? { type: "error", message: error } : undefined}
     />
   );
 }

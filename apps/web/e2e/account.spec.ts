@@ -31,7 +31,9 @@ test("register, sign in, edit the illustrator profile, sign out", async ({ page 
   await page.getByRole("link", { name: "My profile" }).click();
   await expect(page.getByRole("heading", { name: "Your illustrator profile" })).toBeVisible();
   await page.getByLabel("About your work").fill("Soft watercolour animals for bedtime stories.");
-  await page.getByLabel("Country").selectOption("PK");
+  await page.getByRole("button", { name: /^Country/ }).click();
+  await page.getByPlaceholder("Search…").fill("Pakistan");
+  await page.getByRole("option", { name: "Pakistan" }).click();
   await page.getByLabel("Watercolour").check();
   await page.getByLabel("From", { exact: true }).fill("2500");
   await page.getByLabel("To", { exact: true }).fill("4500");
