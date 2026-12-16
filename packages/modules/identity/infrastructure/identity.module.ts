@@ -4,14 +4,19 @@ import { CLOCK, CONFIG, PRISMA, SecretBox, type AppConfig } from "@ibm/platform"
 import type { Clock } from "@ibm/shared";
 import { RegisterUser } from "../application/register-user.js";
 import { VerifyEmail } from "../application/verify-email.js";
+import { SignIn, SignOut } from "../application/sign-in.js";
+import { AuthenticateSession } from "../application/authenticate-session.js";
+import { RATE_LIMITER, type RateLimiter } from "@ibm/platform";
+import { AUTHENTICATE_SESSION, SessionGuard } from "../interface/session.guard.js";
+import { BlockAllPendingDeletion, RateLimitedSignInAttempts } from "./sign-in-adapters.js";
 import { Argon2PasswordHasher } from "./argon2-hasher.js";
 import { CryptoTokenFactory } from "./crypto-tokens.js";
 import { PrismaIdentityStore } from "./prisma-identity-store.js";
-import { IdentityController, REGISTER_USER, VERIFY_EMAIL } from "../interface/identity.controller.js";
+import { IdentityController, MeController, REGISTER_USER, SIGN_IN, SIGN_OUT, VERIFY_EMAIL } from "../interface/identity.controller.js";
 
 /** Identity module wiring. Expects PRISMA, CONFIG and CLOCK to be provided globally. */
 @Module({
-  controllers: [IdentityController],
+  controllers: [IdentityController, MeController],
   providers: [
     {
       provide: REGISTER_USER,
@@ -24,6 +29,24 @@ import { IdentityController, REGISTER_USER, VERIFY_EMAIL } from "../interface/id
       inject: [PRISMA, CLOCK],
       useFactory: (db: PrismaClient, clock: Clock) => new VerifyEmail(new PrismaIdentityStore(db), new CryptoTokenFactory(), clock),
     },
+    {
+      provide: SIGN_IN,
+      inject: [PRISMA, RATE_LIMITER, CLOCK],
+      useFactory: (db: PrismaClient, limiter: RateLimiter, clock: Clock) =>
+        new SignIn(new PrismaIdentityStore(db), new Argon2PasswordHasher(), new CryptoTokenFactory(), new RateLimitedSignInAttempts(limiter), new BlockAllPendingDeletion(), clock),
+    },
+    {
+      provide: SIGN_OUT,
+      inject: [PRISMA, CLOCK],
+      useFactory: (db: PrismaClient, clock: Clock) => new SignOut(new PrismaIdentityStore(db), new CryptoTokenFactory(), clock),
+    },
+    {
+      provide: AUTHENTICATE_SESSION,
+      inject: [PRISMA, CLOCK],
+      useFactory: (db: PrismaClient, clock: Clock) => new AuthenticateSession(new PrismaIdentityStore(db), new CryptoTokenFactory(), clock),
+    },
+    SessionGuard,
   ],
+  exports: [AUTHENTICATE_SESSION, SessionGuard],
 })
 export class IdentityModule {}

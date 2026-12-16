@@ -11,3 +11,4 @@ export { Argon2PasswordHasher } from "./infrastructure/argon2-hasher.js";
 export { CryptoTokenFactory } from "./infrastructure/crypto-tokens.js";
 export { PrismaIdentityStore } from "./infrastructure/prisma-identity-store.js";
 export { IdentityModule } from "./infrastructure/identity.module.js";
+export { SessionGuard, CurrentPrincipal } from "./interface/session.guard.js";
