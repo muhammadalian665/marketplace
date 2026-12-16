@@ -81,6 +81,17 @@ export interface ReferenceItem {
 export interface AuthorProfile {
   bio: string | null;
   country: string | null;
+  photoMediaId: string | null;
+  /** Set only once the photo is APPROVED (BRULE-13). */
+  photoUrl: string | null;
+  photoStatus: MediaStatus | null;
+}
+
+/** PUT body: leave photoMediaId out to keep the current photo, or send null to remove it. */
+export interface AuthorProfileInput {
+  bio: string | null;
+  country: string | null;
+  photoMediaId?: string | null;
 }
 
 export type ReviewStatus = "DRAFT" | "PENDING_REVIEW" | "APPROVED" | "REJECTED";
@@ -188,7 +199,7 @@ export const api = {
   reference: (kind: "styles" | "genres" | "age-groups") => get<{ items: ReferenceItem[] }>(`/reference/${kind}`),
 
   authorProfile: () => get<AuthorProfile>("/me/author-profile"),
-  saveAuthorProfile: (b: AuthorProfile) => send<AuthorProfile>("PUT", "/me/author-profile", b as unknown as Json),
+  saveAuthorProfile: (b: AuthorProfileInput) => send<AuthorProfile>("PUT", "/me/author-profile", b as unknown as Json),
   illustratorProfile: () => request<IllustratorProfileWithChecklist>("/me/illustrator-profile"),
   submitForReview: () => send<IllustratorProfile>("POST", "/me/illustrator-profile/submission"),
   portfolio: () => get<{ items: PortfolioItem[] }>("/me/portfolio-items"),
