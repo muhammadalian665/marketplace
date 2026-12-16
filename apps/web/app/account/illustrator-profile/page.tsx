@@ -1,14 +1,22 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
-import { api, ApiError, CURRENCIES, toMajor, toMinor, type Currency, type IllustratorProfile, type ReferenceItem } from "@/lib/api";
+import { api, ApiError, CURRENCIES, toMajor, toMinor, type Currency, type IllustratorProfileWithChecklist, type ReferenceItem } from "@/lib/api";
 import { useMe } from "@/lib/use-me";
 import { CountrySelect } from "@/components/country-select";
 import { describeError, Field, FormMessage } from "@/components/form";
 
 type Ref = { styles: ReferenceItem[]; genres: ReferenceItem[]; ageGroups: ReferenceItem[] };
 
-const REVIEW_TEXT: Record<IllustratorProfile["reviewStatus"], string> = {
+type IllustratorProfile = IllustratorProfileWithChecklist;
+
+const MISSING_TEXT: Record<string, string> = {
+  bio: "a few words about your work", country: "your country", styles: "at least one style", genres: "at least one genre",
+  ageGroups: "at least one age group", price: "your 32-page price range", portfolio: "at least 6 approved portfolio images",
+};
+
+const REVIEW_TEXT: Record<IllustratorProfileWithChecklist["reviewStatus"], string> = {
   DRAFT: "Not yet submitted for review.",
   PENDING_REVIEW: "Waiting for review. We aim to review within 2 business days.",
   APPROVED: "Approved. You can apply to projects and be invited.",
@@ -34,7 +42,7 @@ function Checkboxes({ legend, name, items, selected, error }: { legend: string; 
 /** FR-PROF-02 and FR-PROF-05: the illustrator's profile, prices and visibility. */
 export default function IllustratorProfilePage() {
   const { me } = useMe();
-  const [profile, setProfile] = useState<IllustratorProfile | null>(null);
+  const [profile, setProfile] = useState<IllustratorProfileWithChecklist | null>(null);
   const [etag, setEtag] = useState<string | null>(null);
   const [ref, setRef] = useState<Ref | null>(null);
   const [msg, setMsg] = useState<{ error?: string; ok?: string }>({});
@@ -88,8 +96,9 @@ export default function IllustratorProfilePage() {
         },
         etag,
       );
-      setProfile(r.data);
-      setEtag(r.etag);
+      const fresh = await api.illustratorProfile();
+      setProfile(fresh.data);
+      setEtag(fresh.etag ?? r.etag);
       setMsg({ ok: "Profile saved." });
     } catch (err) {
       if (err instanceof ApiError && err.status === 412) {
@@ -115,6 +124,33 @@ export default function IllustratorProfilePage() {
       <div className="card">
         <p><span className="tag">{profile.reviewStatus.replace("_", " ").toLowerCase()}</span> {REVIEW_TEXT[profile.reviewStatus]}</p>
         {profile.rejectionReason && <p className="alert alert-error"><strong>Reviewer's note:</strong> {profile.rejectionReason}</p>}
+        <p><Link href="/account/portfolio">Manage your portfolio images</Link></p>
+        {(profile.reviewStatus === "DRAFT" || profile.reviewStatus === "REJECTED") && (
+          profile.missingForSubmission.length > 0 ? (
+            <div>
+              <p>Before you can submit for review, add:</p>
+              <ul>{profile.missingForSubmission.map((m) => <li key={m}>{MISSING_TEXT[m] ?? m}</li>)}</ul>
+            </div>
+          ) : (
+            <button className="btn btn-primary" disabled={busy} onClick={async () => {
+              setBusy(true);
+              setMsg({});
+              try {
+                await api.submitForReview();
+                const fresh = await api.illustratorProfile();
+                setProfile(fresh.data);
+                setEtag(fresh.etag);
+                setMsg({ ok: "Submitted. We aim to review within 2 business days." });
+              } catch (err) {
+                setMsg({ error: describeError(err).message });
+              } finally {
+                setBusy(false);
+              }
+            }}>
+              {profile.reviewStatus === "REJECTED" ? "Resubmit for review" : "Submit for review"}
+            </button>
+          )
+        )}
       </div>
       <form key={formKey} className="card stack" onSubmit={onSubmit} noValidate>
         <FormMessage error={msg.error} ok={msg.ok} />

@@ -86,6 +86,10 @@ export interface AuthorProfile {
 export type ReviewStatus = "DRAFT" | "PENDING_REVIEW" | "APPROVED" | "REJECTED";
 export type Availability = "AVAILABLE" | "LIMITED" | "NOT_TAKING_WORK";
 
+export interface IllustratorProfileWithChecklist extends IllustratorProfile {
+  missingForSubmission: string[];
+}
+
 export interface IllustratorProfile {
   bio: string | null;
   country: string | null;
@@ -103,6 +107,15 @@ export interface IllustratorProfile {
   rejectionReason: string | null;
   visibility: "VISIBLE" | "HIDDEN";
   version: number;
+}
+
+export interface PortfolioItem {
+  id: string;
+  mediaId: string;
+  position: number;
+  caption: string | null;
+  status: MediaStatus;
+  urls: { large: string; thumb: string; watermarked: string | null } | null;
 }
 
 export type MediaPurpose = "PORTFOLIO" | "AVATAR" | "ATTACHMENT";
@@ -176,7 +189,13 @@ export const api = {
 
   authorProfile: () => get<AuthorProfile>("/me/author-profile"),
   saveAuthorProfile: (b: AuthorProfile) => send<AuthorProfile>("PUT", "/me/author-profile", b as unknown as Json),
-  illustratorProfile: () => request<IllustratorProfile>("/me/illustrator-profile"),
+  illustratorProfile: () => request<IllustratorProfileWithChecklist>("/me/illustrator-profile"),
+  submitForReview: () => send<IllustratorProfile>("POST", "/me/illustrator-profile/submission"),
+  portfolio: () => get<{ items: PortfolioItem[] }>("/me/portfolio-items"),
+  addPortfolioItem: (mediaId: string, caption?: string) => send<PortfolioItem>("POST", "/me/portfolio-items", { mediaId, ...(caption ? { caption } : {}) }),
+  reorderPortfolio: (order: string[]) => send<void>("PATCH", "/me/portfolio-items", { order }),
+  captionPortfolioItem: (id: string, caption: string | null) => send<void>("PATCH", `/me/portfolio-items/${encodeURIComponent(id)}`, { caption }),
+  deletePortfolioItem: (id: string) => send<void>("DELETE", `/me/portfolio-items/${encodeURIComponent(id)}`),
   saveIllustratorProfile: (b: Partial<Omit<IllustratorProfile, "reviewStatus" | "rejectionReason" | "version">>, etag: string | null) =>
     request<IllustratorProfile>("/me/illustrator-profile", { method: "PUT", body: b as Json, headers: etag ? { "if-match": etag } : {} }),
 
@@ -210,3 +229,26 @@ export function toMinor(major: string, currency: Currency): number | null {
   if (major.trim() === "" || !Number.isFinite(n) || n < 0) return null;
   return Math.round(n * 10 ** MINOR_UNITS[currency]);
 }
+
+/** Limits checked in the browser before uploading; the server checks again (D-34, D-37). */
+export const UPLOAD_LIMITS: Record<MediaPurpose, number> = { PORTFOLIO: 8 * 1024 * 1024, AVATAR: 8 * 1024 * 1024, ATTACHMENT: 5 * 1024 * 1024 };
+export const UPLOAD_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
+
+/** Signed direct upload (SAD 16 stages 1-3); returns the media id once confirmed. */
+export async function uploadImage(file: File, purpose: MediaPurpose, fetchImpl: typeof fetch = fetch): Promise<string> {
+  if (!(UPLOAD_TYPES as readonly string[]).includes(file.type)) throw new Error("Only JPEG, PNG and WebP images are accepted.");
+  if (file.size > UPLOAD_LIMITS[purpose]) throw new Error(`Images must be at most ${UPLOAD_LIMITS[purpose] / (1024 * 1024)} MB.`);
+  const intent = await api.uploadIntent(purpose, file.size, file.type);
+  let put: Response;
+  try {
+    put = await fetchImpl(intent.uploadUrl, { method: "PUT", body: file, headers: intent.headers });
+  } catch {
+    throw new Error("The upload could not reach our storage. Check your connection and try again.");
+  }
+  if (!put.ok) throw new Error("The upload did not complete. Please try again.");
+  await api.confirmUpload(intent.mediaId);
+  return intent.mediaId;
+}
+
+/** Media states that will not change without someone acting. */
+export const SETTLED: ReadonlySet<MediaStatus> = new Set(["APPROVED", "NEEDS_REVIEW", "REJECTED", "RESTRICTED", "DELETED"]);
