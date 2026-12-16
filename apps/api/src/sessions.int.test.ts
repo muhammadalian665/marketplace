@@ -64,4 +64,15 @@ run("sessions over HTTP", () => {
     expect((await app.inject({ method: "DELETE", url: `/api/v1/auth/sessions/${other.id}`, headers: { origin, cookie: a } })).statusCode).toBe(204);
     expect((await app.inject({ method: "GET", url: "/api/v1/me", headers: { cookie: b } })).statusCode).toBe(401);
   });
+
+  it("updates display name and time zone with PATCH /me", async () => {
+    const cookie = String((await app.inject({ method: "POST", url: "/api/v1/auth/sessions", headers: { origin }, remoteAddress, payload: { email, password } })).headers["set-cookie"]).split(";")[0]!;
+    const ok = await app.inject({ method: "PATCH", url: "/api/v1/me", headers: { origin, cookie }, payload: { displayName: "Sessy", timeZone: "Asia/Karachi" } });
+    expect(ok.statusCode).toBe(200);
+    expect(ok.json()).toEqual({ displayName: "Sessy", timeZone: "Asia/Karachi" });
+    expect((await app.inject({ method: "GET", url: "/api/v1/me", headers: { cookie } })).json()).toMatchObject({ email, displayName: "Sessy" });
+    const bad = await app.inject({ method: "PATCH", url: "/api/v1/me", headers: { origin, cookie }, payload: { timeZone: "Mars/Olympus" } });
+    expect(bad.statusCode).toBe(422);
+    expect((await app.inject({ method: "PATCH", url: "/api/v1/me", headers: { origin, cookie }, payload: { role: "ADMINISTRATOR" } })).statusCode).toBe(422);
+  });
 });

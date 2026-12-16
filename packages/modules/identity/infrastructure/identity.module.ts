@@ -9,6 +9,7 @@ import { ConfirmPasswordReset, RequestPasswordReset } from "../application/passw
 import { ManageSessions } from "../application/manage-sessions.js";
 import { MfaEnrollment } from "../application/mfa-enrollment.js";
 import { VerifySessionMfa } from "../application/verify-session-mfa.js";
+import { AccountSettings } from "../application/account-settings.js";
 import { TotpMfaCrypto } from "./totp.js";
 import { AuthenticateSession } from "../application/authenticate-session.js";
 import { RATE_LIMITER, type RateLimiter } from "@ibm/platform";
@@ -17,7 +18,7 @@ import { BlockAllPendingDeletion, RateLimitedMfaAttempts, RateLimitedSignInAttem
 import { Argon2PasswordHasher } from "./argon2-hasher.js";
 import { CryptoTokenFactory } from "./crypto-tokens.js";
 import { PrismaIdentityStore } from "./prisma-identity-store.js";
-import { CONFIRM_PASSWORD_RESET, IdentityController, MANAGE_SESSIONS, MeController, MFA_ENROLLMENT, MfaController, MfaStepController, VERIFY_SESSION_MFA, SessionsController, REGISTER_USER, REQUEST_PASSWORD_RESET, SIGN_IN, SIGN_OUT, VERIFY_EMAIL } from "../interface/identity.controller.js";
+import { CONFIRM_PASSWORD_RESET, IdentityController, MANAGE_SESSIONS, MeController, MFA_ENROLLMENT, MfaController, MfaStepController, VERIFY_SESSION_MFA, ACCOUNT_SETTINGS, SessionsController, REGISTER_USER, REQUEST_PASSWORD_RESET, SIGN_IN, SIGN_OUT, VERIFY_EMAIL } from "../interface/identity.controller.js";
 
 /** Identity module wiring. Expects PRISMA, CONFIG and CLOCK to be provided globally. */
 @Module({
@@ -79,6 +80,7 @@ import { CONFIRM_PASSWORD_RESET, IdentityController, MANAGE_SESSIONS, MeControll
       useFactory: (db: PrismaClient, config: AppConfig, limiter: RateLimiter, clock: Clock) =>
         new VerifySessionMfa(new PrismaIdentityStore(db), new TotpMfaCrypto(config.SESSION_SECRET), new RateLimitedMfaAttempts(limiter), clock),
     },
+    { provide: ACCOUNT_SETTINGS, inject: [PRISMA], useFactory: (db: PrismaClient) => new AccountSettings(new PrismaIdentityStore(db)) },
     SessionGuard,
     AdminGuard,
   ],

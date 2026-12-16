@@ -156,6 +156,14 @@ class PrismaIdentityUnitOfWork implements IdentityUnitOfWork {
     await this.tx.session.update({ where: { id: sessionId }, data: { mfaVerified: true } });
   }
 
+  async updateAccountSettings(userId: string, changes: { displayName?: string; timeZone?: string }) {
+    return this.tx.user.update({ where: { id: userId }, data: { ...changes, version: { increment: 1 } }, select: { displayName: true, timeZone: true } });
+  }
+
+  async getAccountSettings(userId: string) {
+    return this.tx.user.findUnique({ where: { id: userId }, select: { email: true, displayName: true, timeZone: true } });
+  }
+
   async emit(events: OutgoingEvent[]): Promise<void> {
     await writeOutbox(this.tx, events);
   }

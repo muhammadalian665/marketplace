@@ -71,6 +71,8 @@ export interface IdentityUnitOfWork {
   /** Marks one unused code as used; returns whether a code matched. */
   useRecoveryCode(userId: string, codeHash: string, at: Date): Promise<boolean>;
   markSessionMfaVerified(sessionId: string): Promise<void>;
+  updateAccountSettings(userId: string, changes: { displayName?: string; timeZone?: string }): Promise<{ displayName: string; timeZone: string }>;
+  getAccountSettings(userId: string): Promise<{ email: string; displayName: string; timeZone: string } | null>;
 }
 
 export interface SessionSummary {

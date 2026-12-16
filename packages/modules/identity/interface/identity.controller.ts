@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post, Req, Res, UseGuards } from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post, Req, Res, UseGuards } from "@nestjs/common";
 import { z } from "zod";
 import { parseInput, RATE_LIMITER, RATE_LIMITS, type RateLimiter } from "@ibm/platform";
 import { RegisterUser } from "../application/register-user.js";
@@ -8,6 +8,7 @@ import { ConfirmPasswordReset, RequestPasswordReset } from "../application/passw
 import { ManageSessions } from "../application/manage-sessions.js";
 import { MfaEnrollment } from "../application/mfa-enrollment.js";
 import { VerifySessionMfa } from "../application/verify-session-mfa.js";
+import { AccountSettings } from "../application/account-settings.js";
 import type { Principal } from "../application/authenticate-session.js";
 import { clearedSessionCookie, readSessionCookie, sessionCookie } from "./session-cookie.js";
 import { AllowWithoutMfa, CurrentPrincipal, SessionGuard } from "./session.guard.js";
@@ -23,6 +24,11 @@ export const MANAGE_SESSIONS = Symbol.for("ibm.identity.ManageSessions");
 
 export const MFA_ENROLLMENT = Symbol.for("ibm.identity.MfaEnrollment");
 export const VERIFY_SESSION_MFA = Symbol.for("ibm.identity.VerifySessionMfa");
+export const ACCOUNT_SETTINGS = Symbol.for("ibm.identity.AccountSettings");
+
+const accountPatchSchema = z
+  .object({ displayName: z.string().trim().min(1).max(120).optional(), timeZone: z.string().max(64).optional() })
+  .strict();
 
 const mfaStepSchema = z
   .object({ code: z.string().trim().max(20).optional(), recoveryCode: z.string().trim().max(40).optional() })
@@ -183,13 +189,22 @@ export class MfaController {
 /** GET /me: the signed-in account (SDD 5.2). */
 @Controller("me")
 @UseGuards(SessionGuard)
-@AllowWithoutMfa()
 export class MeController {
+  constructor(@Inject(ACCOUNT_SETTINGS) private readonly settings: AccountSettings) {}
+
   @Get()
-  me(@CurrentPrincipal() p: Principal) {
+  @AllowWithoutMfa()
+  async me(@CurrentPrincipal() p: Principal) {
     return {
+      ...(await this.settings.get(p.userId)),
       userId: p.userId, role: p.role, accountStatus: p.accountStatus, emailVerified: p.emailVerified,
       mfaRequired: p.mfaRequired, mfaEnabled: p.mfaEnabled, mfaVerified: p.mfaVerified,
     };
+  }
+
+  /** PATCH /me: display name and time zone. */
+  @Patch()
+  async update(@CurrentPrincipal() p: Principal, @Body() body: unknown) {
+    return this.settings.update(p.userId, parseInput(accountPatchSchema, body));
   }
 }
