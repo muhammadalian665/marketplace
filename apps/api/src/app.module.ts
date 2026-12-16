@@ -1,6 +1,7 @@
 import { Module, type DynamicModule } from "@nestjs/common";
 import type { PrismaClient } from "@ibm/db";
 import { RateLimiter, type AppConfig } from "@ibm/platform";
+import { AdministrationModule } from "@ibm/modules/administration";
 import { IdentityModule } from "@ibm/modules/identity";
 import { systemClock } from "@ibm/shared";
 import { HealthController } from "./health.controller.js";
@@ -11,7 +12,7 @@ export class AppModule {
   static register(deps: { config: AppConfig; db: PrismaClient }): DynamicModule {
     return {
       module: AppModule,
-      imports: [IdentityModule],
+      imports: [IdentityModule, AdministrationModule],
       controllers: [HealthController],
       providers: [
         { provide: CONFIG, useValue: deps.config },
