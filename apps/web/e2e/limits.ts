@@ -7,12 +7,21 @@ import pg from "pg";
  * database; the limits themselves are covered by API tests.
  */
 export async function clearAuthRateLimits(): Promise<void> {
+  await withLocalDb((c) => c.query(`DELETE FROM rate_limit_counters WHERE bucket LIKE 'register:%' OR bucket LIKE 'signin:%'`));
+}
+
+/** Stands in for clicking the emailed link, which the e2e run cannot receive. */
+export async function markEmailVerified(email: string): Promise<void> {
+  await withLocalDb((c) => c.query(`UPDATE users SET email_verified_at = now() WHERE email = $1`, [email]));
+}
+
+async function withLocalDb(fn: (c: pg.Client) => Promise<unknown>): Promise<void> {
   const url = process.env.DATABASE_URL ?? "postgresql://app:app@localhost:5432/marketplace";
   if (!/@(localhost|127\.0\.0\.1)[:/]/.test(url)) throw new Error("e2e refuses to touch a non-local database");
   const client = new pg.Client({ connectionString: url });
   await client.connect();
   try {
-    await client.query(`DELETE FROM rate_limit_counters WHERE bucket LIKE 'register:%' OR bucket LIKE 'signin:%'`);
+    await fn(client);
   } finally {
     await client.end();
   }

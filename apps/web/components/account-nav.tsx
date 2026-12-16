@@ -19,6 +19,7 @@ export function AccountNav() {
     );
   return (
     <HStack gap={2} vAlign="center">
+      {me.role === "AUTHOR" && <TopNavItem label="My projects" href="/projects" />}
       {me.role === "AUTHOR" && <TopNavItem label="My profile" href="/account/author-profile" />}
       {me.role === "ILLUSTRATOR" && <TopNavItem label="My profile" href="/account/illustrator-profile" />}
       <TopNavItem label={me.displayName} href="/account" />
