@@ -127,3 +127,17 @@ export interface IdentityStore {
 export interface Sealer {
   seal(plain: string): string;
 }
+
+/** TOTP (RFC 6238) and recovery codes for multi-factor sign-in (FR-AUTH-05). */
+export interface MfaCrypto {
+  newSecret(): string;
+  /** otpauth:// URI for authenticator apps. */
+  provisioningUri(secret: string, accountName: string): string;
+  verifyTotp(secret: string, code: string, now: Date): boolean;
+  /** 10 single-use codes; returns raw codes (shown once) and their hashes (stored). */
+  newRecoveryCodes(): { raw: string[]; hashes: string[] };
+  hashRecoveryCode(code: string): string;
+  /** Secrets are encrypted at rest. */
+  encryptSecret(secret: string): string;
+  decryptSecret(sealed: string): string;
+}
