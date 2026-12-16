@@ -17,6 +17,7 @@
   },
   "dependencies": {
     "@ibm/db": "workspace:*",
+    "@ibm/modules": "workspace:*",
     "@ibm/platform": "workspace:*",
     "@ibm/shared": "workspace:*",
     "@nestjs/common": "^11.2.12",

@@ -59,3 +59,11 @@ export async function enforceRateLimit(db: PrismaClient, bucket: string, rule: R
   if (!r.allowed) throw new RateLimitedError(r.resetSeconds);
   return r;
 }
+
+/** Injectable limiter, so HTTP and application code never touch the database client. */
+export class RateLimiter {
+  constructor(private readonly db: PrismaClient) {}
+  enforce(bucket: string, rule: RateLimitRule, now: Date = new Date()): Promise<RateLimitResult> {
+    return enforceRateLimit(this.db, bucket, rule, now);
+  }
+}

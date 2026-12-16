@@ -1,20 +1,25 @@
 import { Module, type DynamicModule } from "@nestjs/common";
 import type { PrismaClient } from "@ibm/db";
-import type { AppConfig } from "@ibm/platform";
+import { RateLimiter, type AppConfig } from "@ibm/platform";
+import { IdentityModule } from "@ibm/modules/identity";
+import { systemClock } from "@ibm/shared";
 import { HealthController } from "./health.controller.js";
-import { CONFIG, PRISMA } from "./tokens.js";
+import { CLOCK, CONFIG, PRISMA, RATE_LIMITER } from "./tokens.js";
 
 @Module({})
 export class AppModule {
   static register(deps: { config: AppConfig; db: PrismaClient }): DynamicModule {
     return {
       module: AppModule,
+      imports: [IdentityModule],
       controllers: [HealthController],
       providers: [
         { provide: CONFIG, useValue: deps.config },
         { provide: PRISMA, useValue: deps.db },
+        { provide: CLOCK, useValue: systemClock },
+        { provide: RATE_LIMITER, useValue: new RateLimiter(deps.db) },
       ],
-      exports: [CONFIG, PRISMA],
+      exports: [CONFIG, PRISMA, CLOCK, RATE_LIMITER],
       global: true,
     };
   }
