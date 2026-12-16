@@ -11,7 +11,13 @@ export default defineConfig({
   testDir: "e2e",
   globalSetup: "./e2e/global-setup.ts",
   timeout: 60_000,
+  // Registration and sign-in hash passwords with argon2 (deliberately slow, SAD 14) while
+  // several journeys run at once; 5 s for an assertion is too tight for that.
+  expect: { timeout: 15_000 },
   fullyParallel: false,
+  // Each journey drives a browser against one local API that hashes passwords (argon2) and
+  // processes images; with more workers they starved each other and timed out.
+  workers: 2,
   reporter: "list",
   use: { baseURL: "http://localhost:3100", trace: "retain-on-failure" },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
