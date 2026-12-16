@@ -1,10 +1,13 @@
 "use client";
 
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
+import { Button } from "@astryxdesign/core/Button";
+import { VStack } from "@astryxdesign/core/Layout";
+import { Text } from "@astryxdesign/core/Text";
 import { api } from "@/lib/api";
-import { describeError } from "@/components/form";
+import { AuthCard } from "@/components/auth-card";
+import { describeError, FormMessage } from "@/components/form";
 
 /** FR-AUTH-02: opened from the emailed link; the token works once, for 24 hours. */
 function Verify() {
@@ -30,24 +33,23 @@ function Verify() {
     );
   }, [token]);
 
-  if (state === "working") return <p role="status">Confirming your email…</p>;
+  if (state === "working") return <Text role="status">Confirming your email…</Text>;
   if (state === "done")
     return (
-      <div className="stack">
-        <p role="status" className="alert alert-ok">Your email is confirmed.</p>
-        <p><Link className="btn btn-primary" href="/account">Continue</Link></p>
-      </div>
+      <VStack gap={4} hAlign="stretch">
+        <FormMessage ok="Your email is confirmed." />
+        <Button label="Continue" variant="primary" size="lg" href="/account" />
+      </VStack>
     );
-  return <p role="alert" className="alert alert-error">{message}</p>;
+  return <FormMessage error={message} />;
 }
 
 export default function VerifyEmailPage() {
   return (
-    <section className="narrow stack">
-      <h1>Confirm your email</h1>
-      <Suspense fallback={<p>Loading…</p>}>
+    <AuthCard title="Confirm your email">
+      <Suspense fallback={<Text>Loading…</Text>}>
         <Verify />
       </Suspense>
-    </section>
+    </AuthCard>
   );
 }
