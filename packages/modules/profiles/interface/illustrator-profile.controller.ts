@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, Inject, NotFoundException, Put, Res, UseGuards } from "@nestjs/common";
+import { Body, Controller, Get, Headers, HttpCode, Inject, NotFoundException, Post, Put, Res, UseGuards } from "@nestjs/common";
 import { z } from "zod";
 import { parseInput } from "@ibm/platform";
 import { moneyFromJson, moneyToJson, SUPPORTED_CURRENCIES, ValidationError } from "@ibm/shared";
@@ -59,6 +59,16 @@ export class IllustratorProfileController {
   async get(@CurrentPrincipal() p: Principal, @Res({ passthrough: true }) reply: Reply) {
     this.requireIllustrator(p);
     const s = await this.profiles.get(p.userId);
+    reply.header("etag", `"${s.version}"`);
+    return { ...toJson(s), missingForSubmission: await this.profiles.missingForSubmission(p.userId) };
+  }
+
+  /** POST /me/illustrator-profile/submission: submit for review (FR-PROF-04). */
+  @Post("submission")
+  @HttpCode(200)
+  async submit(@CurrentPrincipal() p: Principal, @Res({ passthrough: true }) reply: Reply) {
+    this.requireIllustrator(p);
+    const s = await this.profiles.submit(p.userId);
     reply.header("etag", `"${s.version}"`);
     return toJson(s);
   }

@@ -8,9 +8,41 @@ export interface TaxonomyValidator {
   assertActive(kind: "styles" | "genres" | "ageGroups", ids: readonly string[], field?: string): Promise<void>;
 }
 
-/** FR-PROF-02 and FR-PROF-05: the illustrator's own profile. */
+export interface ApprovedImageCounter {
+  approvedCount(userId: string): Promise<number>;
+}
+
+export const ProfileEvents = { SubmittedForReview: "profiles.submitted-for-review" } as const;
+
+/** FR-PROF-02, FR-PROF-04 and FR-PROF-05: the illustrator's own profile. */
 export class IllustratorProfiles {
-  constructor(private readonly store: ProfilesStore, private readonly taxonomy: TaxonomyValidator) {}
+  constructor(
+    private readonly store: ProfilesStore,
+    private readonly taxonomy: TaxonomyValidator,
+    private readonly images?: ApprovedImageCounter,
+    private readonly emit?: (event: { type: string; aggregateId: string; payload: Record<string, unknown> }) => Promise<void>,
+  ) {}
+
+  /** What is still missing before review (BRULE-01), for the profile page checklist. */
+  async missingForSubmission(userId: string): Promise<string[]> {
+    const state = await this.get(userId);
+    return IllustratorProfile.restore(state).missingForSubmission(this.images ? await this.images.approvedCount(userId) : 0);
+  }
+
+  /** FR-PROF-04: submit or resubmit for review (D-08); needs 6 approved images (D-87). */
+  async submit(userId: string): Promise<IllustratorProfileState> {
+    const approved = this.images ? await this.images.approvedCount(userId) : 0;
+    const state = await this.store.transaction(async (s) => {
+      const existing = await s.getIllustratorProfile(userId);
+      const p = existing ? IllustratorProfile.restore(existing) : IllustratorProfile.create(userId);
+      const before = existing ? p.state.version : null;
+      p.submitForReview(approved);
+      await s.saveIllustratorProfile(p.state, before);
+      return p.state;
+    });
+    await this.emit?.({ type: ProfileEvents.SubmittedForReview, aggregateId: userId, payload: { userId } });
+    return state;
+  }
 
   async get(userId: string): Promise<IllustratorProfileState> {
     return (await this.store.transaction((s) => s.getIllustratorProfile(userId))) ?? IllustratorProfile.create(userId).state;

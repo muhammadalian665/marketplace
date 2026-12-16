@@ -1,6 +1,6 @@
 import { Module } from "@nestjs/common";
 import type { PrismaClient } from "@ibm/db";
-import { PRISMA } from "@ibm/platform";
+import { PRISMA, writeOutbox } from "@ibm/platform";
 import { AdministrationModule, REFERENCE_DATA, type ReferenceData } from "../../administration/index.js";
 import { IdentityModule } from "../../identity/index.js";
 import { MEDIA_CATALOG, MediaModule, type MediaCatalog } from "../../media/index.js";
@@ -19,8 +19,10 @@ import { PrismaProfilesStore } from "./prisma-profiles-store.js";
     { provide: AUTHOR_PROFILES, inject: [PRISMA], useFactory: (db: PrismaClient) => new AuthorProfiles(new PrismaProfilesStore(db)) },
     {
       provide: ILLUSTRATOR_PROFILES,
-      inject: [PRISMA, REFERENCE_DATA],
-      useFactory: (db: PrismaClient, ref: ReferenceData) => new IllustratorProfiles(new PrismaProfilesStore(db), ref),
+      inject: [PRISMA, REFERENCE_DATA, MEDIA_CATALOG],
+      useFactory: (db: PrismaClient, ref: ReferenceData, media: MediaCatalog) =>
+        new IllustratorProfiles(new PrismaProfilesStore(db), ref, new Portfolio(new PrismaProfilesStore(db), media), (e) =>
+          db.$transaction((tx) => writeOutbox(tx, [{ ...e, aggregateType: "illustrator-profile" }])).then(() => undefined)),
     },
     {
       provide: PORTFOLIO,
