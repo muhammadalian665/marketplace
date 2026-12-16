@@ -23,7 +23,10 @@ run("runtime smoke test", () => {
     child.stderr.on("data", (d) => (output += d));
     try {
       let status = 0;
-      for (let i = 0; i < 60 && status !== 200; i++) {
+      // Startup alone takes a few seconds; alongside the parallel integration suite, compiling
+      // with tsx can take far longer, so allow up to 90 s before calling it broken.
+      const deadline = Date.now() + 90_000;
+      while (status !== 200 && Date.now() < deadline && child.exitCode === null) {
         await new Promise((r) => setTimeout(r, 500));
         status = await fetch(`http://localhost:${port}/healthz`).then((r) => r.status, () => 0);
       }
@@ -34,5 +37,5 @@ run("runtime smoke test", () => {
       if (process.platform === "win32" && child.pid) spawnSync("taskkill", ["/pid", String(child.pid), "/T", "/F"]);
       else child.kill();
     }
-  }, 45_000);
+  }, 120_000);
 });
