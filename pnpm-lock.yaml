@@ -229,6 +229,9 @@ importers:
 
   packages/platform:
     dependencies:
+      '@ibm/db':
+        specifier: workspace:*
+        version: link:../db
       '@ibm/shared':
         specifier: workspace:*
         version: link:../shared
