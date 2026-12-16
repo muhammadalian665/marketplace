@@ -13,7 +13,9 @@ export async function createApp(deps: { config: AppConfig; db: PrismaClient }): 
   const app = await NestFactory.create<NestFastifyApplication>(
     AppModule.register(deps),
     new FastifyAdapter({
-      trustProxy: true,
+      // Trust only the known hops: X-Forwarded-For entries further left are client-supplied
+      // and would let anyone dodge the per-IP rate limits (SAD 15).
+      trustProxy: (_address: string, hop: number) => hop < deps.config.TRUST_PROXY_HOPS,
       bodyLimit: 256 * 1024,
       // Correlation ID (SAD section 21): reuse a well-formed incoming ID, otherwise create one.
       requestIdHeader: false,

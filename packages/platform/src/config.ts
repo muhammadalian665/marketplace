@@ -12,6 +12,8 @@ const schema = z.object({
   SPACES_REGION: z.string().min(1).default("us-east-1"),
   SPACES_BUCKET_PREFIX: z.string().regex(/^[a-z0-9-]*$/).default(""),
   PUBLIC_MEDIA_BASE_URL: z.string().url(),
+  /** Reverse-proxy hops in front of the API (the platform load balancer). Only these are trusted for the client IP. */
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(1),
   SESSION_SECRET: z.string().min(32, "SESSION_SECRET must be at least 32 characters"),
   MODERATION_PROVIDER: z.enum(["rekognition", "local"]).default("local"),
   AWS_REKOGNITION_REGION: z.string().default("eu-west-2"),
