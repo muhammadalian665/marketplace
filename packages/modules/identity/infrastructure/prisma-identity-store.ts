@@ -1,7 +1,7 @@
 import { Prisma, type PrismaClient, type Tx } from "@ibm/db";
 import { writeOutbox } from "@ibm/platform";
 import { EmailTakenError } from "../application/errors.js";
-import type { IdentityStore, IdentityUnitOfWork, NewSessionRecord, NewUserRecord, OutgoingEvent, SignInUser } from "../application/ports.js";
+import type { IdentityStore, IdentityUnitOfWork, NewSessionRecord, NewUserRecord, OutgoingEvent, SessionWithUser, SignInUser } from "../application/ports.js";
 
 class PrismaIdentityUnitOfWork implements IdentityUnitOfWork {
   constructor(private readonly tx: Tx) {}
@@ -52,6 +52,24 @@ class PrismaIdentityUnitOfWork implements IdentityUnitOfWork {
 
   async revokeSession(tokenHash: string, at: Date): Promise<void> {
     await this.tx.session.updateMany({ where: { tokenHash, revokedAt: null }, data: { revokedAt: at } });
+  }
+
+  async findSessionWithUser(tokenHash: string): Promise<SessionWithUser | null> {
+    const s = await this.tx.session.findUnique({
+      where: { tokenHash },
+      include: { user: { select: { role: true, status: true, emailVerifiedAt: true } } },
+    });
+    if (!s) return null;
+    return {
+      sessionId: s.id, userId: s.userId, role: s.user.role, accountStatus: s.user.status,
+      emailVerified: s.user.emailVerifiedAt !== null, mfaVerified: s.mfaVerified,
+      lastSeenAt: s.lastSeenAt, idleExpiresAt: s.idleExpiresAt, absoluteExpiresAt: s.absoluteExpiresAt, revokedAt: s.revokedAt,
+    };
+  }
+
+  async touchSession(sessionId: string, userId: string, lastSeenAt: Date, idleExpiresAt: Date): Promise<void> {
+    await this.tx.session.update({ where: { id: sessionId }, data: { lastSeenAt, idleExpiresAt } });
+    await this.tx.user.update({ where: { id: userId }, data: { lastActiveAt: lastSeenAt } });
   }
 
   async emit(events: OutgoingEvent[]): Promise<void> {

@@ -48,6 +48,21 @@ export interface IdentityUnitOfWork {
   reactivate(userId: string): Promise<void>;
   insertSession(s: NewSessionRecord): Promise<void>;
   revokeSession(tokenHash: string, at: Date): Promise<void>;
+  findSessionWithUser(tokenHash: string): Promise<SessionWithUser | null>;
+  touchSession(sessionId: string, userId: string, lastSeenAt: Date, idleExpiresAt: Date): Promise<void>;
+}
+
+export interface SessionWithUser {
+  sessionId: string;
+  userId: string;
+  role: "AUTHOR" | "ILLUSTRATOR" | "ADMINISTRATOR";
+  accountStatus: AccountStatus;
+  emailVerified: boolean;
+  mfaVerified: boolean;
+  lastSeenAt: Date;
+  idleExpiresAt: Date;
+  absoluteExpiresAt: Date;
+  revokedAt: Date | null;
 }
 
 export type AccountStatus = "ACTIVE" | "SUSPENDED" | "DEACTIVATED" | "PENDING_DELETION" | "DELETED";
