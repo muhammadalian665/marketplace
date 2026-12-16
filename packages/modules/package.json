@@ -8,7 +8,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@ibm/shared": "workspace:*"
+    "@ibm/shared": "workspace:*",
+    "@node-rs/argon2": "^2.2.2"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
