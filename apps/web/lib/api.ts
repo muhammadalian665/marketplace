@@ -252,3 +252,20 @@ export async function uploadImage(file: File, purpose: MediaPurpose, fetchImpl: 
 
 /** Media states that will not change without someone acting. */
 export const SETTLED: ReadonlySet<MediaStatus> = new Set(["APPROVED", "NEEDS_REVIEW", "REJECTED", "RESTRICTED", "DELETED"]);
+
+export interface PublicIllustrator {
+  id: string;
+  displayName: string;
+  bio: string | null;
+  country: string | null;
+  styles: { slug: string; name: string }[];
+  genres: { slug: string; name: string }[];
+  ageGroups: { slug: string; name: string }[];
+  priceMin32: MoneyJson | null;
+  priceMax32: MoneyJson | null;
+  perSpreadRate: MoneyJson | null;
+  availability: Availability;
+  availableFrom: string | null;
+  booksIllustrated: number | null;
+  portfolio: { id: string; caption: string | null; image: string; thumb: string }[];
+}

@@ -125,6 +125,9 @@ export default function IllustratorProfilePage() {
         <p><span className="tag">{profile.reviewStatus.replace("_", " ").toLowerCase()}</span> {REVIEW_TEXT[profile.reviewStatus]}</p>
         {profile.rejectionReason && <p className="alert alert-error"><strong>Reviewer's note:</strong> {profile.rejectionReason}</p>}
         <p><Link href="/account/portfolio">Manage your portfolio images</Link></p>
+        {profile.reviewStatus === "APPROVED" && me && (
+          <p><Link href={`/illustrators/${me.userId}`}>View your public profile</Link> <span className="hint">(shown while visible and with at least 6 approved images)</span></p>
+        )}
         {(profile.reviewStatus === "DRAFT" || profile.reviewStatus === "REJECTED") && (
           profile.missingForSubmission.length > 0 ? (
             <div>
