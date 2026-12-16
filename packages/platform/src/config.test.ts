@@ -4,7 +4,7 @@ import { loadConfig } from "./config.js";
 const base = {
   APP_ENV: "local", PUBLIC_WEB_URL: "http://localhost:3000", API_URL: "http://localhost:4000",
   DATABASE_URL: "postgresql://app:app@localhost/m", SPACES_ENDPOINT: "http://localhost:9000",
-  SPACES_KEY: "k", SPACES_SECRET: "s", SESSION_SECRET: "x".repeat(32),
+  SPACES_KEY: "k", SPACES_SECRET: "s", PUBLIC_MEDIA_BASE_URL: "http://localhost:8333/ibm-local-public-media", SESSION_SECRET: "x".repeat(32),
 };
 
 describe("loadConfig", () => {

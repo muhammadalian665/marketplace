@@ -14,7 +14,7 @@ run("runtime smoke test", () => {
       cwd: new URL("..", import.meta.url),
       env: {
         ...process.env, PORT: String(port), APP_ENV: "test", PUBLIC_WEB_URL: "http://localhost:3000", API_URL: "http://localhost:4000",
-        SPACES_ENDPOINT: "http://localhost:9000", SPACES_KEY: "k", SPACES_SECRET: "s", SESSION_SECRET: "x".repeat(32),
+        SPACES_ENDPOINT: "http://localhost:8333", SPACES_KEY: "k", PUBLIC_MEDIA_BASE_URL: "http://localhost:8333/ibm-local-public-media", SPACES_SECRET: "s", SESSION_SECRET: "x".repeat(32),
       },
       shell: true,
     });
