@@ -1,6 +1,22 @@
 import { IllegalTransitionError, NotFoundError, RuleViolationError, uuidv7 } from "@ibm/shared";
-import type { Project } from "../../projects/index.js";
 import type { Candidacy } from "./candidacy.js";
+
+/**
+ * What candidacy rules need from a project. Defined here so the candidacy domain
+ * depends on nothing outside itself (SDD section 2, rule 1); the Projects module's
+ * Project aggregate satisfies it, and the application layer passes it in.
+ */
+export interface ProjectForSelection {
+  readonly state: { readonly id: string };
+  markMatched(): void;
+  reopenAfterSelectionCancelled(): void;
+}
+
+export interface ProjectForClosure {
+  close(reason: ProjectCloseReason): void;
+}
+
+export type ProjectCloseReason = "COMPLETED" | "CLOSED_WITHOUT_MATCH" | "ACCOUNT_DELETED" | "REMOVED_BY_MODERATION";
 
 export type SelectionCancelActor = "AUTHOR" | "ILLUSTRATOR" | "MODERATION";
 
@@ -18,7 +34,7 @@ export interface SelectionState {
  * UC-07 domain logic. The application service runs this inside one transaction
  * with the project row locked (D-80, ADR-017).
  */
-export function selectIllustrator(project: Project, candidacies: Candidacy[], candidacyId: string, now: Date): SelectionState {
+export function selectIllustrator(project: ProjectForSelection, candidacies: Candidacy[], candidacyId: string, now: Date): SelectionState {
   const target = candidacies.find((c) => c.state.id === candidacyId && c.state.projectId === project.state.id);
   if (!target) throw new NotFoundError("Candidacy");
   if (candidacies.some((c) => c.state.status === "SELECTED"))
@@ -36,7 +52,7 @@ export function selectIllustrator(project: Project, candidacies: Candidacy[], ca
 
 /** UC-08: cancel a selection and reopen eligible runner-ups (D-10, D-29). Returns reopened candidacy ids. */
 export function cancelSelection(
-  project: Project,
+  project: ProjectForSelection,
   candidacies: Candidacy[],
   selection: SelectionState,
   actor: SelectionCancelActor,
@@ -54,9 +70,9 @@ export function cancelSelection(
 
 /** Close a project and cascade to candidacies (D-77, D-85, A2). */
 export function closeProjectWithCandidacies(
-  project: Project,
+  project: ProjectForClosure,
   candidacies: Candidacy[],
-  reason: Parameters<Project["close"]>[0],
+  reason: ProjectCloseReason,
   now: Date,
 ): void {
   project.close(reason);
