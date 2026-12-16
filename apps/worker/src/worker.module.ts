@@ -3,8 +3,12 @@ import type { PrismaClient } from "@ibm/db";
 import type { AppConfig, OutboxHandler } from "@ibm/platform";
 import type PgBoss from "pg-boss";
 import { createBoss, ensureSchedules } from "./jobs.js";
+import { CLOCK, S3ObjectStorage, storageConfigFrom } from "@ibm/platform";
+import { systemClock, type Clock } from "@ibm/shared";
+import { LocalModeration, NoWatermarks, PrismaMediaStore, ProcessImage, RekognitionModeration, SharpImageProcessor } from "@ibm/modules/media";
+import { mediaOutboxHandler, registerMediaJobs } from "./media.jobs.js";
 import { OutboxRelayLoop } from "./outbox-relay.loop.js";
-import { BOSS, CONFIG, OUTBOX_HANDLERS, PRISMA } from "./tokens.js";
+import { BOSS, CONFIG, OUTBOX_HANDLERS, PRISMA, PROCESS_IMAGE } from "./tokens.js";
 
 class OutboxRelayService implements OnApplicationBootstrap, OnApplicationShutdown {
   private readonly logger = new Logger("OutboxRelay");
@@ -33,13 +37,14 @@ class OutboxRelayService implements OnApplicationBootstrap, OnApplicationShutdow
 class JobQueueService implements OnApplicationBootstrap, OnApplicationShutdown {
   private readonly logger = new Logger("JobQueue");
 
-  constructor(@Inject(BOSS) private readonly boss: PgBoss) {
+  constructor(@Inject(BOSS) private readonly boss: PgBoss, @Inject(PROCESS_IMAGE) private readonly processImage: ProcessImage) {
     boss.on("error", (e) => this.logger.error(e.message));
   }
 
   async onApplicationBootstrap(): Promise<void> {
     await this.boss.start();
     await ensureSchedules(this.boss);
+    await registerMediaJobs(this.boss, this.processImage, (e) => this.logger.error(e instanceof Error ? e.message : "process-image failed"));
   }
 
   async onApplicationShutdown(): Promise<void> {
@@ -49,14 +54,29 @@ class JobQueueService implements OnApplicationBootstrap, OnApplicationShutdown {
 
 @Module({})
 export class WorkerModule {
-  static register(deps: { config: AppConfig; db: PrismaClient; outboxHandlers: OutboxHandler[] }): DynamicModule {
+  static register(deps: { config: AppConfig; db: PrismaClient; outboxHandlers?: OutboxHandler[] }): DynamicModule {
+    const boss = createBoss(deps.config.DATABASE_URL, { worker: true });
+    const c = deps.config;
+    const moderation = c.MODERATION_PROVIDER === "rekognition"
+      ? new RekognitionModeration(
+          { region: c.AWS_REKOGNITION_REGION, accessKeyId: c.AWS_REKOGNITION_ACCESS_KEY_ID!, secretAccessKey: c.AWS_REKOGNITION_SECRET_ACCESS_KEY! },
+          { rejectConfidence: c.MODERATION_REJECT_CONFIDENCE, reviewConfidence: c.MODERATION_REVIEW_CONFIDENCE },
+        )
+      : new LocalModeration();
     return {
       module: WorkerModule,
       providers: [
         { provide: CONFIG, useValue: deps.config },
         { provide: PRISMA, useValue: deps.db },
-        { provide: OUTBOX_HANDLERS, useValue: deps.outboxHandlers },
-        { provide: BOSS, useValue: createBoss(deps.config.DATABASE_URL, { worker: true }) },
+        { provide: OUTBOX_HANDLERS, useValue: [mediaOutboxHandler(boss), ...(deps.outboxHandlers ?? [])] },
+        { provide: CLOCK, useValue: systemClock },
+        {
+          provide: PROCESS_IMAGE,
+          inject: [CLOCK],
+          useFactory: (clock: Clock) =>
+            new ProcessImage(new PrismaMediaStore(deps.db), new S3ObjectStorage(storageConfigFrom(c)), new SharpImageProcessor(), moderation, new NoWatermarks(), clock),
+        },
+        { provide: BOSS, useValue: boss },
         JobQueueService,
         OutboxRelayService,
       ],

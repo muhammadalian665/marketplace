@@ -255,6 +255,9 @@ importers:
       '@ibm/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@ibm/modules':
+        specifier: workspace:*
+        version: link:../../packages/modules
       '@ibm/platform':
         specifier: workspace:*
         version: link:../../packages/platform
@@ -286,6 +289,9 @@ importers:
       '@types/pg':
         specifier: ^8.23.1
         version: 8.23.1
+      sharp:
+        specifier: ^0.34.5
+        version: 0.34.5
       tsx:
         specifier: ^4.23.16
         version: 4.23.16

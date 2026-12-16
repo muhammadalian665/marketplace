@@ -89,6 +89,19 @@ export class ProcessImage {
     }
   }
 
+  /**
+   * After the last retry fails (SDD 10.1: "5; then NEEDS_REVIEW"): never publish an
+   * unscreened image; hand it to an administrator instead.
+   */
+  async giveUp(mediaId: string): Promise<void> {
+    const stored = await this.store.transaction((s) => s.find(mediaId));
+    if (!stored || stored.status !== "PENDING_SCAN") return;
+    const asset = MediaAsset.restore(stored);
+    const version = asset.state.version;
+    asset.screened("UNCERTAIN");
+    await this.finish(asset, version, { originalKey: null, screeningLabels: null, screenedAt: null, variants: [] });
+  }
+
   private async finish(asset: MediaAsset, expectedVersion: number, record: ProcessingRecord, extra: MediaEvent[] = []): Promise<void> {
     const s = asset.state;
     await this.store.transaction(async (tx) => {

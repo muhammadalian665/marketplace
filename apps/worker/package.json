@@ -8,10 +8,12 @@
     "start": "tsx --tsconfig ../../tsconfig.base.json src/main.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "migrate:pgboss": "tsx --tsconfig ../../tsconfig.base.json scripts/migrate-pgboss.ts"
+    "migrate:pgboss": "tsx --tsconfig ../../tsconfig.base.json scripts/migrate-pgboss.ts",
+    "setup:storage": "tsx --tsconfig ../../tsconfig.base.json scripts/setup-storage.ts"
   },
   "dependencies": {
     "@ibm/db": "workspace:*",
+    "@ibm/modules": "workspace:*",
     "@ibm/platform": "workspace:*",
     "@ibm/shared": "workspace:*",
     "@nestjs/common": "^11.2.12",
@@ -24,6 +26,7 @@
   "devDependencies": {
     "@types/node": "^22.20.8",
     "@types/pg": "^8.23.1",
+    "sharp": "^0.34.5",
     "tsx": "^4.23.16",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"

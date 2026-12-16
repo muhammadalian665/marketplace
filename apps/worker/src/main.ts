@@ -7,5 +7,5 @@ import { WorkerModule } from "./worker.module.js";
 const config = loadConfig();
 const db = createPrismaClient();
 // Module handlers (notifications, discovery counters, audit) are registered here as they are built.
-const app = await NestFactory.createApplicationContext(WorkerModule.register({ config, db, outboxHandlers: [] }));
+const app = await NestFactory.createApplicationContext(WorkerModule.register({ config, db }));
 app.enableShutdownHooks();
