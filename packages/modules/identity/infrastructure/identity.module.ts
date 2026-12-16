@@ -5,6 +5,7 @@ import type { Clock } from "@ibm/shared";
 import { RegisterUser } from "../application/register-user.js";
 import { VerifyEmail } from "../application/verify-email.js";
 import { SignIn, SignOut } from "../application/sign-in.js";
+import { ConfirmPasswordReset, RequestPasswordReset } from "../application/password-reset.js";
 import { AuthenticateSession } from "../application/authenticate-session.js";
 import { RATE_LIMITER, type RateLimiter } from "@ibm/platform";
 import { AUTHENTICATE_SESSION, SessionGuard } from "../interface/session.guard.js";
@@ -12,7 +13,7 @@ import { BlockAllPendingDeletion, RateLimitedSignInAttempts } from "./sign-in-ad
 import { Argon2PasswordHasher } from "./argon2-hasher.js";
 import { CryptoTokenFactory } from "./crypto-tokens.js";
 import { PrismaIdentityStore } from "./prisma-identity-store.js";
-import { IdentityController, MeController, REGISTER_USER, SIGN_IN, SIGN_OUT, VERIFY_EMAIL } from "../interface/identity.controller.js";
+import { CONFIRM_PASSWORD_RESET, IdentityController, MeController, REGISTER_USER, REQUEST_PASSWORD_RESET, SIGN_IN, SIGN_OUT, VERIFY_EMAIL } from "../interface/identity.controller.js";
 
 /** Identity module wiring. Expects PRISMA, CONFIG and CLOCK to be provided globally. */
 @Module({
@@ -44,6 +45,18 @@ import { IdentityController, MeController, REGISTER_USER, SIGN_IN, SIGN_OUT, VER
       provide: AUTHENTICATE_SESSION,
       inject: [PRISMA, CLOCK],
       useFactory: (db: PrismaClient, clock: Clock) => new AuthenticateSession(new PrismaIdentityStore(db), new CryptoTokenFactory(), clock),
+    },
+    {
+      provide: REQUEST_PASSWORD_RESET,
+      inject: [PRISMA, CONFIG, CLOCK],
+      useFactory: (db: PrismaClient, config: AppConfig, clock: Clock) =>
+        new RequestPasswordReset(new PrismaIdentityStore(db), new CryptoTokenFactory(), new SecretBox(config.SESSION_SECRET), clock),
+    },
+    {
+      provide: CONFIRM_PASSWORD_RESET,
+      inject: [PRISMA, CLOCK],
+      useFactory: (db: PrismaClient, clock: Clock) =>
+        new ConfirmPasswordReset(new PrismaIdentityStore(db), new Argon2PasswordHasher(), new CryptoTokenFactory(), clock),
     },
     SessionGuard,
   ],

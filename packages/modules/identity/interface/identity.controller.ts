@@ -4,6 +4,7 @@ import { parseInput, RATE_LIMITER, RATE_LIMITS, type RateLimiter } from "@ibm/pl
 import { RegisterUser } from "../application/register-user.js";
 import { VerifyEmail } from "../application/verify-email.js";
 import { SignIn, SignOut } from "../application/sign-in.js";
+import { ConfirmPasswordReset, RequestPasswordReset } from "../application/password-reset.js";
 import type { Principal } from "../application/authenticate-session.js";
 import { clearedSessionCookie, readSessionCookie, sessionCookie } from "./session-cookie.js";
 import { CurrentPrincipal, SessionGuard } from "./session.guard.js";
@@ -12,6 +13,11 @@ export const REGISTER_USER = Symbol.for("ibm.identity.RegisterUser");
 export const VERIFY_EMAIL = Symbol.for("ibm.identity.VerifyEmail");
 export const SIGN_IN = Symbol.for("ibm.identity.SignIn");
 export const SIGN_OUT = Symbol.for("ibm.identity.SignOut");
+export const REQUEST_PASSWORD_RESET = Symbol.for("ibm.identity.RequestPasswordReset");
+export const CONFIRM_PASSWORD_RESET = Symbol.for("ibm.identity.ConfirmPasswordReset");
+
+const resetRequestSchema = z.object({ email: z.string().trim().max(254) }).strict();
+const resetConfirmSchema = z.object({ token: z.string().min(1).max(200), newPassword: z.string().min(1).max(512) }).strict();
 
 const signInSchema = z.object({ email: z.string().trim().max(254), password: z.string().min(1).max(512) }).strict();
 
@@ -39,6 +45,8 @@ export class IdentityController {
     @Inject(VERIFY_EMAIL) private readonly verifyEmail: VerifyEmail,
     @Inject(SIGN_IN) private readonly signIn: SignIn,
     @Inject(SIGN_OUT) private readonly signOut: SignOut,
+    @Inject(REQUEST_PASSWORD_RESET) private readonly requestReset: RequestPasswordReset,
+    @Inject(CONFIRM_PASSWORD_RESET) private readonly confirmReset: ConfirmPasswordReset,
     @Inject(RATE_LIMITER) private readonly limiter: RateLimiter,
   ) {}
 
@@ -72,6 +80,27 @@ export class IdentityController {
     const r = await this.signIn.execute({ email, password, ip: req.ip, userAgent: req.headers["user-agent"] ?? null });
     reply.header("set-cookie", sessionCookie(r.sessionToken, r.absoluteExpiresAt));
     return { userId: r.userId, role: r.role, mfaRequired: r.mfaRequired, pendingDeletion: r.pendingDeletion, reactivated: r.reactivated };
+  }
+
+  /**
+   * POST /auth/password-reset: always 202 with the same body, whether or not the email
+   * exists (SAD 14). Uses the sign-in per-IP limit against email bombing.
+   */
+  @Post("password-reset")
+  @HttpCode(202)
+  async passwordReset(@Body() body: unknown, @Req() req: { ip: string }): Promise<{ status: "accepted" }> {
+    await this.limiter.enforce(`signin:ip:${req.ip}`, RATE_LIMITS.signInIp);
+    const { email } = parseInput(resetRequestSchema, body);
+    await this.requestReset.execute(email);
+    return { status: "accepted" };
+  }
+
+  /** POST /auth/password-reset/confirm: set a new password; all sessions are revoked. */
+  @Post("password-reset/confirm")
+  @HttpCode(204)
+  async passwordResetConfirm(@Body() body: unknown): Promise<void> {
+    const { token, newPassword } = parseInput(resetConfirmSchema, body);
+    await this.confirmReset.execute(token, newPassword);
   }
 
   /** DELETE /auth/sessions/current: sign out. */
