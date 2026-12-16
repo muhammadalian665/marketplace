@@ -7,7 +7,8 @@
     "dev": "tsx watch --tsconfig ../../tsconfig.base.json src/main.ts",
     "start": "tsx --tsconfig ../../tsconfig.base.json src/main.ts",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "create-admin": "tsx --tsconfig ../../tsconfig.base.json scripts/create-admin.ts"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",
