@@ -1,7 +1,7 @@
 /** Domain errors map to RFC 9457 problems at the HTTP edge (SAD section 21). */
 export abstract class DomainError extends Error {
   abstract readonly type: string;
-  abstract readonly status: 404 | 409 | 422;
+  abstract readonly status: 404 | 409 | 422 | 429;
 }
 export class IllegalTransitionError extends DomainError {
   readonly type = "illegal-transition";
@@ -34,5 +34,14 @@ export class ValidationError extends DomainError {
   readonly status = 422 as const;
   constructor(readonly errors: FieldError[]) {
     super("Validation failed");
+  }
+}
+
+/** 429 with Retry-After (SDD 5.1); limits from SAD section 15. */
+export class RateLimitedError extends DomainError {
+  readonly type = "rate-limited";
+  readonly status = 429 as const;
+  constructor(readonly retryAfterSeconds: number) {
+    super("Too many requests. Try again later.");
   }
 }

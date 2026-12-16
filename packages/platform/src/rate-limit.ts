@@ -1,4 +1,5 @@
 import type { PrismaClient } from "@ibm/db";
+import { RateLimitedError } from "@ibm/shared";
 
 /** Initial limits from SAD section 15 (configurable). */
 export const RATE_LIMITS = {
@@ -50,4 +51,11 @@ export async function hitRateLimit(db: PrismaClient, bucket: string, rule: RateL
 /** Deletes expired windows; run by a nightly job. */
 export async function purgeRateLimitCounters(db: PrismaClient, olderThan: Date): Promise<number> {
   return db.$executeRaw`DELETE FROM rate_limit_counters WHERE window_start < ${olderThan}`;
+}
+
+/** Counts a hit and throws RateLimitedError (429 + Retry-After) when over the limit. */
+export async function enforceRateLimit(db: PrismaClient, bucket: string, rule: RateLimitRule, now: Date = new Date()): Promise<RateLimitResult> {
+  const r = await hitRateLimit(db, bucket, rule, now);
+  if (!r.allowed) throw new RateLimitedError(r.resetSeconds);
+  return r;
 }

@@ -2,13 +2,14 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Controller, Get, Module, Post } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fastify";
-import { IllegalTransitionError } from "@ibm/shared";
+import { IllegalTransitionError, RateLimitedError } from "@ibm/shared";
 import { ProblemFilter, ValidationProblem } from "./problem.filter.js";
 
 @Controller("t")
 class ThrowingController {
   @Get("domain") domain() { throw new IllegalTransitionError("Candidacy", "WITHDRAWN_BY_ILLUSTRATOR", "be selected"); }
   @Post("validation") validation() { throw new ValidationProblem([{ field: "title", message: "Required" }]); }
+  @Get("limited") limited() { throw new RateLimitedError(120); }
   @Get("crash") crash() { throw new Error("secret internal detail"); }
 }
 @Module({ controllers: [ThrowingController] })
@@ -40,6 +41,12 @@ describe("ProblemFilter", () => {
     const res = await app.inject({ method: "POST", url: "/t/validation" });
     expect(res.statusCode).toBe(422);
     expect(res.json().errors).toEqual([{ field: "title", message: "Required" }]);
+  });
+
+  it("returns 429 with Retry-After", async () => {
+    const res = await app.inject({ method: "GET", url: "/t/limited" });
+    expect(res.statusCode).toBe(429);
+    expect(res.headers["retry-after"]).toBe("120");
   });
 
   it("hides internal error details", async () => {
