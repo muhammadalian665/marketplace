@@ -1,4 +1,6 @@
-# Local development (SAD section 19): PostgreSQL, MinIO (S3), Mailpit (email)
+# Local development (SAD section 19): PostgreSQL, S3-compatible storage, Mailpit (email).
+# SAD 19 names MinIO; MinIO no longer publishes free images, so SeaweedFS provides the
+# same S3 API locally. Production uses DigitalOcean Spaces.
 name: illustrated-marketplace
 services:
   postgres:
@@ -11,15 +13,16 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
-  minio:
-    image: minio/minio
-    command: server /data --console-address ":9001"
-    environment:
-      MINIO_ROOT_USER: minio
-      MINIO_ROOT_PASSWORD: minio-secret
-    ports: ["9000:9000", "9001:9001"]
+  storage:
+    image: chrislusf/seaweedfs:latest
+    command: server -dir=/data -s3 -s3.port=8333 -s3.config=/etc/seaweedfs/s3.json
+    ports: ["8333:8333"]
+    volumes:
+      - storagedata:/data
+      - ./storage/s3.json:/etc/seaweedfs/s3.json:ro
   mailpit:
     image: axllent/mailpit
     ports: ["1025:1025", "8025:8025"]
 volumes:
   pgdata:
+  storagedata:
