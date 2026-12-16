@@ -3,10 +3,11 @@ import type { PrismaClient } from "@ibm/db";
 import { CLOCK, PRISMA } from "@ibm/platform";
 import type { Clock } from "@ibm/shared";
 import { AdministrationModule, REFERENCE_DATA, type ReferenceData } from "../../administration/index.js";
-import { IdentityModule } from "../../identity/index.js";
-import { AUTHOR_PROFILES, AuthorProfiles, ProfilesModule } from "../../profiles/index.js";
+import { IdentityModule, PrismaIdentityStore, PublicAccounts } from "../../identity/index.js";
+import { AUTHOR_PROFILES, AuthorProfiles, ILLUSTRATOR_PROFILES, IllustratorProfiles, ProfilesModule } from "../../profiles/index.js";
+import { ProjectDiscovery } from "../application/discovery.js";
 import { Projects } from "../application/projects.js";
-import { PROJECTS, ProjectsController } from "../interface/projects.controller.js";
+import { PROJECT_DISCOVERY, PROJECTS, ProjectsController } from "../interface/projects.controller.js";
 import { PrismaProjectsStore } from "./prisma-projects-store.js";
 
 @Module({
@@ -19,7 +20,18 @@ import { PrismaProjectsStore } from "./prisma-projects-store.js";
       useFactory: (db: PrismaClient, ref: ReferenceData, authors: AuthorProfiles, clock: Clock) =>
         new Projects(new PrismaProjectsStore(db), ref, authors, clock),
     },
+    {
+      provide: PROJECT_DISCOVERY,
+      inject: [PRISMA, ILLUSTRATOR_PROFILES, CLOCK],
+      useFactory: (db: PrismaClient, illustrators: IllustratorProfiles, clock: Clock) =>
+        new ProjectDiscovery(
+          new PrismaProjectsStore(db),
+          { isApproved: async (userId) => (await illustrators.get(userId)).reviewStatus === "APPROVED" },
+          new PublicAccounts(new PrismaIdentityStore(db)),
+          clock,
+        ),
+    },
   ],
-  exports: [PROJECTS],
+  exports: [PROJECTS, PROJECT_DISCOVERY],
 })
 export class ProjectsModule {}

@@ -1,12 +1,14 @@
-import { Body, Controller, Get, Headers, HttpCode, Inject, Param, ParseUUIDPipe, Patch, Post, Res, UseGuards } from "@nestjs/common";
+import { Body, Controller, Get, Headers, HttpCode, Inject, Param, ParseUUIDPipe, Patch, Post, Query, Res, UseGuards } from "@nestjs/common";
 import { z } from "zod";
 import { parseInput, RATE_LIMITS, RATE_LIMITER, type RateLimiter } from "@ibm/platform";
 import { moneyFromJson, moneyToJson, SUPPORTED_CURRENCIES, ValidationError } from "@ibm/shared";
-import { CurrentPrincipal, SessionGuard, type Principal } from "../../identity/index.js";
+import { CurrentPrincipal, OptionalPrincipal, OptionalSessionGuard, SessionGuard, type Principal } from "../../identity/index.js";
 import type { ProjectDetails, ProjectRecord } from "../application/ports.js";
 import { Projects } from "../application/projects.js";
+import { DEFAULT_PAGE, ProjectDiscovery, type ProjectView } from "../application/discovery.js";
 
 export const PROJECTS = Symbol.for("ibm.projects.Projects");
+export const PROJECT_DISCOVERY = Symbol.for("ibm.projects.ProjectDiscovery");
 
 const money = z.object({ amountMinor: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER), currency: z.enum(SUPPORTED_CURRENCIES) }).strict();
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a date such as 2027-03-31.").refine((d) => !Number.isNaN(Date.parse(`${d}T00:00:00Z`)), "Use a real date.");
@@ -66,6 +68,40 @@ export function projectToJson(p: ProjectRecord) {
   };
 }
 
+const listQuery = z
+  .object({
+    limit: z.coerce.number().int().min(1).max(50).optional(),
+    cursor: z.string().max(200).optional(),
+    styleId: z.string().uuid().optional(),
+    genreId: z.string().uuid().optional(),
+    ageGroupId: z.string().uuid().optional(),
+  })
+  .strict();
+
+/** What a caller sees of a project (FR-PROJ-04): the teaser omits the full brief and private state. */
+export function viewToJson(v: ProjectView) {
+  const p = v.project;
+  const teaser = {
+    id: p.id,
+    access: v.access,
+    authorName: v.authorName,
+    title: p.title,
+    publicSummary: p.publicSummary,
+    ageGroupId: p.ageGroupId,
+    genreId: p.genreId,
+    styleIds: p.styleIds,
+    pageCount: p.pageCount,
+    budgetMin: moneyToJson(p.budgetMin),
+    budgetMax: moneyToJson(p.budgetMax),
+    deadline: p.deadline,
+    status: p.status,
+    publishedAt: p.publishedAt?.toISOString() ?? null,
+  };
+  if (v.access === "teaser") return teaser;
+  if (v.access === "full") return { ...teaser, brief: p.brief };
+  return { ...projectToJson(p), access: v.access, authorName: v.authorName };
+}
+
 function parseIfMatch(h: string | undefined): number | null {
   if (!h) return null;
   const m = /^(?:W\/)?"?(\d+)"?$/.exec(h.trim());
@@ -75,14 +111,24 @@ function parseIfMatch(h: string | undefined): number | null {
 
 /** Projects API (SDD 5.1): create, read, edit drafts and publish (FR-PROJ-01, FR-PROJ-02). */
 @Controller()
-@UseGuards(SessionGuard)
 export class ProjectsController {
   constructor(
     @Inject(PROJECTS) private readonly projects: Projects,
+    @Inject(PROJECT_DISCOVERY) private readonly discovery: ProjectDiscovery,
     @Inject(RATE_LIMITER) private readonly limiter: RateLimiter,
   ) {}
 
+  /** Public open projects, newest first; a teaser for everyone (FR-PROJ-04, SDD 11.1). */
+  @Get("projects")
+  @UseGuards(OptionalSessionGuard)
+  async list(@Query() query: unknown) {
+    const q = parseInput(listQuery, query);
+    const r = await this.discovery.list({ styleId: q.styleId, genreId: q.genreId, ageGroupId: q.ageGroupId }, q.limit ?? DEFAULT_PAGE, q.cursor);
+    return { items: r.items.map(viewToJson), nextCursor: r.nextCursor };
+  }
+
   @Post("projects")
+  @UseGuards(SessionGuard)
   @HttpCode(201)
   async create(@CurrentPrincipal() p: Principal, @Body() body: unknown, @Res({ passthrough: true }) reply: Reply) {
     const input = parseInput(createSchema, body);
@@ -94,18 +140,22 @@ export class ProjectsController {
   }
 
   @Get("me/projects")
+  @UseGuards(SessionGuard)
   async mine(@CurrentPrincipal() p: Principal) {
     return { items: (await this.projects.listMine(p)).map(projectToJson) };
   }
 
+  /** Owner: everything; approved illustrator: full brief; anyone else: teaser; else 404 (FR-PROJ-04). */
   @Get("projects/:id")
-  async get(@CurrentPrincipal() p: Principal, @Param("id", ParseUUIDPipe) id: string, @Res({ passthrough: true }) reply: Reply) {
-    const project = await this.projects.get(p, id);
-    reply.header("etag", `"${project.version}"`);
-    return projectToJson(project);
+  @UseGuards(OptionalSessionGuard)
+  async get(@OptionalPrincipal() p: Principal | null, @Param("id", ParseUUIDPipe) id: string, @Res({ passthrough: true }) reply: Reply) {
+    const view = await this.discovery.view(p, id);
+    if (view.access === "owner") reply.header("etag", `"${view.project.version}"`);
+    return viewToJson(view);
   }
 
   @Patch("projects/:id")
+  @UseGuards(SessionGuard)
   async edit(
     @CurrentPrincipal() p: Principal,
     @Param("id", ParseUUIDPipe) id: string,
@@ -120,6 +170,7 @@ export class ProjectsController {
   }
 
   @Post("projects/:id/publication")
+  @UseGuards(SessionGuard)
   @HttpCode(200)
   async publish(@CurrentPrincipal() p: Principal, @Param("id", ParseUUIDPipe) id: string, @Res({ passthrough: true }) reply: Reply) {
     const project = await this.projects.publish(p, id);

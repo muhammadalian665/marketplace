@@ -113,6 +113,7 @@ run("/api/v1/projects (FR-PROJ-01, FR-PROJ-02)", () => {
     const other = await signedInUser(app, "AUTHOR");
     expect((await app.inject({ method: "GET", url: `/api/v1/projects/${p.id}`, headers: { cookie: other.cookie } })).statusCode).toBe(404);
     expect((await app.inject({ method: "PATCH", url: `/api/v1/projects/${p.id}`, headers: { origin, cookie: other.cookie }, payload: { title: "Mine now" } })).statusCode).toBe(404);
-    expect((await app.inject({ method: "GET", url: `/api/v1/projects/${p.id}` })).statusCode).toBe(401);
+    // Anonymous callers may look up projects now (FR-PROJ-04), but a draft is still not found.
+    expect((await app.inject({ method: "GET", url: `/api/v1/projects/${p.id}` })).statusCode).toBe(404);
   });
 });

@@ -1,7 +1,7 @@
 import type { Prisma, PrismaClient } from "@ibm/db";
 import { writeOutbox } from "@ibm/platform";
 import type { Currency } from "@ibm/shared";
-import type { ProjectEvent, ProjectRecord, ProjectsStore } from "../application/ports.js";
+import type { DiscoveryQuery, ProjectEvent, ProjectRecord, ProjectsStore } from "../application/ports.js";
 
 const select = {
   id: true, authorId: true, title: true, publicSummary: true, brief: true, ageGroupId: true, genreId: true,
@@ -75,6 +75,27 @@ export class PrismaProjectsStore implements ProjectsStore {
 
   async listByAuthor(authorId: string): Promise<ProjectRecord[]> {
     const rows = await this.db.project.findMany({ where: { authorId }, select, orderBy: { updatedAt: "desc" } });
+    return rows.map(toRecord);
+  }
+
+  async listDiscoverable(q: DiscoveryQuery): Promise<ProjectRecord[]> {
+    const rows = await this.db.project.findMany({
+      where: {
+        status: "OPEN",
+        visibility: "PUBLIC",
+        moderationStatus: "VISIBLE",
+        deadline: { gte: new Date(`${q.today}T00:00:00Z`) },
+        ...(q.genreId ? { genreId: q.genreId } : {}),
+        ...(q.ageGroupId ? { ageGroupId: q.ageGroupId } : {}),
+        ...(q.styleId ? { styles: { some: { styleId: q.styleId } } } : {}),
+        ...(q.after
+          ? { OR: [{ publishedAt: { lt: q.after.publishedAt } }, { publishedAt: q.after.publishedAt, id: { lt: q.after.id } }] }
+          : {}),
+      },
+      select,
+      orderBy: [{ publishedAt: "desc" }, { id: "desc" }],
+      take: q.limit,
+    });
     return rows.map(toRecord);
   }
 

@@ -80,11 +80,6 @@ export class Projects {
     return this.store.listByAuthor(actor.userId);
   }
 
-  /** The owner sees everything; teaser and candidate views come with the discovery slice (FR-PROJ-04). */
-  async get(actor: ProjectActor, id: string): Promise<ProjectRecord> {
-    return this.owned(actor, id);
-  }
-
   /** Edit a draft freely; a draft has no candidates, so nothing is versioned or notified. */
   async editDraft(actor: ProjectActor, id: string, changes: Partial<ProjectDetails>, expectedVersion: number | null): Promise<ProjectRecord> {
     const current = await this.owned(actor, id);

@@ -40,10 +40,35 @@ export interface ProjectsStore {
   get(id: string): Promise<ProjectRecord | null>;
   listByAuthor(authorId: string): Promise<ProjectRecord[]>;
   /**
+   * Public, OPEN, visible projects whose deadline is today or later (SDD 11.1), newest published
+   * first, after the given cursor. Author account status is checked by the caller.
+   */
+  listDiscoverable(q: DiscoveryQuery): Promise<ProjectRecord[]>;
+  /**
    * Saves the record if its stored version is still `expectedVersion`, with any events in the
    * same transaction (ADR-009). Returns false when someone else changed it first.
    */
   update(record: ProjectRecord, expectedVersion: number, events: ProjectEvent[]): Promise<boolean>;
+}
+
+export interface DiscoveryQuery {
+  styleId?: string;
+  genreId?: string;
+  ageGroupId?: string;
+  /** "YYYY-MM-DD" in UTC; projects past their deadline leave discovery (D-76). */
+  today: string;
+  limit: number;
+  after?: { publishedAt: Date; id: string };
+}
+
+/** Whether an illustrator passed review and may see full briefs (FR-PROJ-04, D-12); Profiles facade. */
+export interface IllustratorStanding {
+  isApproved(userId: string): Promise<boolean>;
+}
+
+/** Author display name and account status, from the Identity facade (never the email). */
+export interface AuthorAccounts {
+  get(userId: string): Promise<{ displayName: string; status: string } | null>;
 }
 
 /** Taxonomy validation, provided by the Administration module's reference data. */
