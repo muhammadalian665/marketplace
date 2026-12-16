@@ -39,6 +39,11 @@ export class AuthorProfiles {
     return this.view(saved);
   }
 
+  /** Projects reference the author's profile row (D-31); other modules call this, never the table. */
+  async ensureExists(userId: string): Promise<void> {
+    await this.store.ensureAuthorProfile(userId);
+  }
+
   private async view(p: { bio: string | null; country: string | null; photoMediaId: string | null }): Promise<AuthorProfileView> {
     const m = p.photoMediaId && this.media ? (await this.media.describe([p.photoMediaId])).get(p.photoMediaId) : undefined;
     return { ...p, photoUrl: m?.urls?.thumb ?? null, photoStatus: m?.status ?? null };

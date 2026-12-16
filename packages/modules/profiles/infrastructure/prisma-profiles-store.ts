@@ -16,6 +16,10 @@ export class PrismaProfilesStore implements ProfilesStore {
     return this.db.authorProfile.findUnique({ where: { userId }, select: { bio: true, country: true, photoMediaId: true } });
   }
 
+  async ensureAuthorProfile(userId: string): Promise<void> {
+    await this.db.authorProfile.upsert({ where: { userId }, create: { userId }, update: {}, select: { userId: true } });
+  }
+
   async saveAuthorProfile(userId: string, data: AuthorProfileData): Promise<AuthorProfileData> {
     return this.db.authorProfile.upsert({
       where: { userId },

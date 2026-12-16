@@ -9,6 +9,8 @@ export interface AuthorProfileData {
 export interface ProfilesStore {
   getAuthorProfile(userId: string): Promise<AuthorProfileData | null>;
   saveAuthorProfile(userId: string, data: AuthorProfileData): Promise<AuthorProfileData>;
+  /** Creates an empty author profile row if there is none; leaves an existing one untouched. */
+  ensureAuthorProfile(userId: string): Promise<void>;
   /** Locks the row; null if none exists yet. */
   getIllustratorProfile(userId: string): Promise<IllustratorProfileState | null>;
   saveIllustratorProfile(state: IllustratorProfileState, expectedVersion: number | null): Promise<void>;
