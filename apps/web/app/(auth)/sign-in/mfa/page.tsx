@@ -2,7 +2,11 @@
 
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { Button } from "@astryxdesign/core/Button";
+import { FormLayout } from "@astryxdesign/core/FormLayout";
+import { VStack } from "@astryxdesign/core/Layout";
 import { api } from "@/lib/api";
+import { AuthCard } from "@/components/auth-card";
 import { describeError, Field, FormMessage } from "@/components/form";
 
 /** FR-AUTH-05: second step with an authenticator code or a single-use recovery code. */
@@ -29,20 +33,25 @@ export default function MfaStepPage() {
   }
 
   return (
-    <section className="narrow stack">
-      <h1>Confirm it is you</h1>
-      <form className="card stack" onSubmit={onSubmit} noValidate>
-        <FormMessage error={error} />
-        {useRecovery ? (
-          <Field key="recovery" label="Recovery code" name="code" autoComplete="off" required hint="Each recovery code works once." />
-        ) : (
-          <Field key="totp" label="Code from your authenticator app" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" maxLength={6} required />
-        )}
-        <button className="btn btn-primary" disabled={busy}>{busy ? "Checking…" : "Continue"}</button>
-        <button type="button" className="btn btn-secondary" onClick={() => setUseRecovery((v) => !v)}>
-          {useRecovery ? "Use authenticator code instead" : "Use a recovery code"}
-        </button>
+    <AuthCard title="Confirm it is you" subtitle="Your account uses two-step verification.">
+      <form onSubmit={onSubmit} noValidate>
+        <VStack gap={4} hAlign="stretch">
+          <FormMessage error={error} />
+          <FormLayout>
+            {useRecovery ? (
+              <Field key="recovery" label="Recovery code" name="code" autoComplete="off" required hint="Each recovery code works once." />
+            ) : (
+              <Field key="totp" label="Code from your authenticator app" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" maxLength={6} required />
+            )}
+          </FormLayout>
+          <Button type="submit" label="Continue" variant="primary" size="lg" isLoading={busy} />
+          <Button
+            label={useRecovery ? "Use authenticator code instead" : "Use a recovery code"}
+            variant="ghost"
+            onClick={() => setUseRecovery((v) => !v)}
+          />
+        </VStack>
       </form>
-    </section>
+    </AuthCard>
   );
 }
