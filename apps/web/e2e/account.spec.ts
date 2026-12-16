@@ -43,7 +43,7 @@ test("register, sign in, edit the illustrator profile, sign out", async ({ page 
   await expect(page.getByLabel("Watercolour")).toBeChecked();
 
   await page.getByRole("button", { name: "Sign out" }).click();
-  await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Sign in" })).toBeVisible();
 });
 
 test("wrong password shows one generic message", async ({ page }) => {
@@ -52,7 +52,7 @@ test("wrong password shows one generic message", async ({ page }) => {
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill("not-the-password-1");
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page.locator(".alert-error")).toHaveText("Email or password is incorrect.");
+  await expect(page.getByRole("alert").filter({ hasText: "Email or password is incorrect." })).toBeVisible();
 });
 
 test("register shows field errors next to inputs", async ({ page }) => {

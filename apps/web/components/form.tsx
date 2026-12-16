@@ -1,28 +1,53 @@
 "use client";
 
-import { useId, type InputHTMLAttributes, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { Banner } from "@astryxdesign/core/Banner";
+import { TextInput } from "@astryxdesign/core/TextInput";
 import { ApiError } from "@/lib/api";
 
-/** Labelled input with hint and error wired for screen readers (NFR-ACC-01). */
-export function Field(props: InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: ReactNode; error?: string }) {
-  const { label, hint, error, ...input } = props;
-  const id = useId();
-  const hintId = hint ? `${id}-hint` : undefined;
-  const errorId = error ? `${id}-error` : undefined;
+type FieldProps = {
+  label: string;
+  name: string;
+  type?: "text" | "password" | "email" | "tel" | "url";
+  autoComplete?: string;
+  required?: boolean;
+  defaultValue?: string;
+  hint?: string;
+  error?: string;
+  inputMode?: "numeric" | "decimal" | "text";
+  /** Native constraints, forwarded to the input element. */
+  maxLength?: number;
+  minLength?: number;
+  pattern?: string;
+};
+
+/**
+ * Labelled Astryx text input that still submits through FormData (htmlName),
+ * so pages keep reading values from the form on submit (NFR-ACC-01).
+ */
+export function Field({ label, name, type = "text", autoComplete, required, defaultValue = "", hint, error, inputMode, ...native }: FieldProps) {
+  const [value, setValue] = useState(defaultValue);
   return (
-    <div>
-      <label htmlFor={id}>{label}</label>
-      <input id={id} aria-invalid={error ? true : undefined} aria-describedby={[hintId, errorId].filter(Boolean).join(" ") || undefined} {...input} />
-      {hint && <p id={hintId} className="hint">{hint}</p>}
-      {error && <p id={errorId} className="field-error">{error}</p>}
-    </div>
+    <TextInput
+      label={label}
+      htmlName={name}
+      type={type}
+      autoComplete={autoComplete}
+      isRequired={required}
+      description={hint}
+      inputMode={inputMode}
+      value={value}
+      onChange={setValue}
+      status={error ? { type: "error", message: error } : undefined}
+      {...native}
+    />
   );
 }
 
 /** A form-level message announced to assistive technology. */
-export function FormMessage({ error, ok }: { error?: string | null; ok?: string | null }) {
-  if (error) return <p role="alert" className="alert alert-error">{error}</p>;
-  if (ok) return <p role="status" className="alert alert-ok">{ok}</p>;
+export function FormMessage({ error, ok }: { error?: string | null; ok?: ReactNode }) {
+  if (error) return <Banner role="alert" status="error" title={error} />;
+  if (ok) return <Banner role="status" status="success" title={ok} />;
   return null;
 }
 

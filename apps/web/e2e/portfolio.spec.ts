@@ -54,5 +54,5 @@ test("the browser refuses non-image files before uploading", async ({ page }) =>
   await expect(page.getByRole("heading", { name: "Your account" })).toBeVisible();
   await page.goto("/account/portfolio");
   await page.locator("#files").setInputFiles({ name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("hello") });
-  await expect(page.locator(".alert-error")).toContainText("Only JPEG, PNG and WebP");
+  await expect(page.getByRole("alert").filter({ hasText: "Only JPEG, PNG and WebP" })).toBeVisible();
 });

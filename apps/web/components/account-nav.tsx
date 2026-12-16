@@ -1,6 +1,8 @@
 "use client";
 
-import Link from "next/link";
+import { Button } from "@astryxdesign/core/Button";
+import { HStack } from "@astryxdesign/core/Layout";
+import { TopNavItem } from "@astryxdesign/core/TopNav";
 import { api } from "@/lib/api";
 import { useMe } from "@/lib/use-me";
 
@@ -10,26 +12,24 @@ export function AccountNav() {
   if (loading) return null;
   if (!me)
     return (
-      <>
-        <Link href="/sign-in">Sign in</Link>
-        <Link className="btn btn-primary" href="/register">Join</Link>
-      </>
+      <HStack gap={2} vAlign="center">
+        <TopNavItem label="Sign in" href="/sign-in" />
+        <Button label="Join" variant="primary" href="/register" />
+      </HStack>
     );
   return (
-    <>
-      {me.role === "AUTHOR" && <Link href="/account/author-profile">My profile</Link>}
-      {me.role === "ILLUSTRATOR" && <Link href="/account/illustrator-profile">My profile</Link>}
-      <Link href="/account">{me.displayName}</Link>
-      <button
-        className="btn btn-secondary"
+    <HStack gap={2} vAlign="center">
+      {me.role === "AUTHOR" && <TopNavItem label="My profile" href="/account/author-profile" />}
+      {me.role === "ILLUSTRATOR" && <TopNavItem label="My profile" href="/account/illustrator-profile" />}
+      <TopNavItem label={me.displayName} href="/account" />
+      <Button
+        label="Sign out"
         onClick={async () => {
           await api.signOut();
           // A full load clears any page state that belonged to the signed-in user.
           window.location.assign("/");
         }}
-      >
-        Sign out
-      </button>
-    </>
+      />
+    </HStack>
   );
 }

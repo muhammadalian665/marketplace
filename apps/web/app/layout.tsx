@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { AppShell } from "@astryxdesign/core/AppShell";
+import { TopNav, TopNavHeading } from "@astryxdesign/core/TopNav";
 import { AccountNav } from "@/components/account-nav";
-import "./globals.css";
+import { Providers } from "@/components/providers";
+import "@astryxdesign/core/reset.css";
+import "@astryxdesign/core/astryx.css";
 
 export const metadata: Metadata = {
   title: { default: "Illustrated Book Marketplace", template: "%s · Illustrated Book Marketplace" },
@@ -12,14 +15,21 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en-GB">
       <body>
-        <a className="skip-link" href="#main">Skip to content</a>
-        <header className="site-header">
-          <nav aria-label="Main">
-            <Link className="brand" href="/">Illustrated Book Marketplace</Link>
-            <AccountNav />
-          </nav>
-        </header>
-        <main id="main">{children}</main>
+        <Providers>
+          <AppShell
+            height="auto"
+            contentPadding={6}
+            topNav={
+              <TopNav
+                label="Main"
+                heading={<TopNavHeading heading="Illustrated Book Marketplace" headingHref="/" />}
+                endContent={<AccountNav />}
+              />
+            }
+          >
+            {children}
+          </AppShell>
+        </Providers>
       </body>
     </html>
   );

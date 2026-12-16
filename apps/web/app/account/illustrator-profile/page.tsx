@@ -187,10 +187,10 @@ export default function IllustratorProfilePage() {
             <option value="LIMITED">Limited</option>
             <option value="NOT_TAKING_WORK">Not taking work</option>
           </select>
-          <Field label="Available from (optional)" name="availableFrom" type="date" defaultValue={profile.availableFrom ?? ""} error={fields.availableFrom} />
+          <label>Available from (optional) <input name="availableFrom" type="date" defaultValue={profile.availableFrom ?? ""} /></label>
         </fieldset>
 
-        <Field label="Books illustrated (optional)" name="booksIllustrated" type="number" min={0} defaultValue={profile.booksIllustrated ?? ""}
+        <Field label="Books illustrated (optional)" name="booksIllustrated" inputMode="numeric" pattern="[0-9]*" defaultValue={profile.booksIllustrated == null ? "" : String(profile.booksIllustrated)}
           hint="Self-reported; it does not affect search ranking." error={fields.booksIllustrated} />
         <label style={{ fontWeight: 400 }}>
           <input type="checkbox" name="watermarkOptIn" defaultChecked={profile.watermarkOptIn} style={{ width: "auto" }} /> Add my name as a watermark on public portfolio images
