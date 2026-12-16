@@ -1,9 +1,14 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { Button } from "@astryxdesign/core/Button";
+import { FormLayout } from "@astryxdesign/core/FormLayout";
+import { VStack } from "@astryxdesign/core/Layout";
+import { Link } from "@astryxdesign/core/Link";
+import { Text } from "@astryxdesign/core/Text";
 import { api } from "@/lib/api";
+import { AuthCard } from "@/components/auth-card";
 import { describeError, Field, FormMessage } from "@/components/form";
 
 /** FR-AUTH-03: sign in; administrators and MFA users continue to the MFA step (FR-AUTH-05). */
@@ -35,17 +40,28 @@ export default function SignInPage() {
   }
 
   return (
-    <section className="narrow stack">
-      <h1>Sign in</h1>
-      <form className="card stack" onSubmit={onSubmit} noValidate>
-        <FormMessage error={error} />
-        <Field label="Email" name="email" type="email" autoComplete="email" required />
-        <Field label="Password" name="password" type="password" autoComplete="current-password" required />
-        <button className="btn btn-primary" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
-        <p className="hint">
-          <Link href="/forgot-password">Forgot your password?</Link> · <Link href="/register">Create an account</Link>
-        </p>
+    <AuthCard
+      title="Sign in"
+      subtitle="Welcome back to the Illustrated Book Marketplace"
+      footer={
+        <Text type="supporting" color="secondary">
+          New here? <Link href="/register" type="supporting">Create an account</Link>
+        </Text>
+      }
+    >
+      <form onSubmit={onSubmit} noValidate>
+        <VStack gap={4} hAlign="stretch">
+          <FormMessage error={error} />
+          <FormLayout>
+            <Field label="Email" name="email" type="email" autoComplete="email" required />
+            <Field label="Password" name="password" type="password" autoComplete="current-password" required />
+          </FormLayout>
+          <VStack hAlign="end">
+            <Link href="/forgot-password" size="sm" color="secondary" type="supporting">Forgot your password?</Link>
+          </VStack>
+          <Button type="submit" label="Sign in" variant="primary" size="lg" isLoading={busy} />
+        </VStack>
       </form>
-    </section>
+    </AuthCard>
   );
 }
