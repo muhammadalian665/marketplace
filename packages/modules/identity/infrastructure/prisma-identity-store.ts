@@ -160,6 +160,10 @@ class PrismaIdentityUnitOfWork implements IdentityUnitOfWork {
     return this.tx.user.update({ where: { id: userId }, data: { ...changes, version: { increment: 1 } }, select: { displayName: true, timeZone: true } });
   }
 
+  async getPublicAccount(userId: string) {
+    return this.tx.user.findUnique({ where: { id: userId }, select: { displayName: true, status: true } });
+  }
+
   async getAccountSettings(userId: string) {
     return this.tx.user.findUnique({ where: { id: userId }, select: { email: true, displayName: true, timeZone: true } });
   }

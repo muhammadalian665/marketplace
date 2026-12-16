@@ -2,7 +2,9 @@ import { Module } from "@nestjs/common";
 import type { PrismaClient } from "@ibm/db";
 import { PRISMA, writeOutbox } from "@ibm/platform";
 import { AdministrationModule, REFERENCE_DATA, type ReferenceData } from "../../administration/index.js";
-import { IdentityModule } from "../../identity/index.js";
+import { IdentityModule, PrismaIdentityStore, PublicAccounts } from "../../identity/index.js";
+import { PublicIllustrators } from "../application/public-illustrators.js";
+import { IllustratorsController, PUBLIC_ILLUSTRATORS } from "../interface/illustrators.controller.js";
 import { MEDIA_CATALOG, MediaModule, type MediaCatalog } from "../../media/index.js";
 import { Portfolio } from "../application/portfolio.js";
 import { PORTFOLIO, PortfolioController } from "../interface/portfolio.controller.js";
@@ -14,7 +16,7 @@ import { PrismaProfilesStore } from "./prisma-profiles-store.js";
 
 @Module({
   imports: [IdentityModule, AdministrationModule, MediaModule],
-  controllers: [AuthorProfileController, IllustratorProfileController, PortfolioController],
+  controllers: [AuthorProfileController, IllustratorProfileController, PortfolioController, IllustratorsController],
   providers: [
     { provide: AUTHOR_PROFILES, inject: [PRISMA], useFactory: (db: PrismaClient) => new AuthorProfiles(new PrismaProfilesStore(db)) },
     {
@@ -28,6 +30,12 @@ import { PrismaProfilesStore } from "./prisma-profiles-store.js";
       provide: PORTFOLIO,
       inject: [PRISMA, MEDIA_CATALOG],
       useFactory: (db: PrismaClient, media: MediaCatalog) => new Portfolio(new PrismaProfilesStore(db), media),
+    },
+    {
+      provide: PUBLIC_ILLUSTRATORS,
+      inject: [PRISMA, MEDIA_CATALOG, REFERENCE_DATA],
+      useFactory: (db: PrismaClient, media: MediaCatalog, ref: ReferenceData) =>
+        new PublicIllustrators(new PrismaProfilesStore(db), new Portfolio(new PrismaProfilesStore(db), media), new PublicAccounts(new PrismaIdentityStore(db)), ref),
     },
   ],
   exports: [PORTFOLIO],

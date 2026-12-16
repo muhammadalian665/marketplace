@@ -73,6 +73,7 @@ export interface IdentityUnitOfWork {
   markSessionMfaVerified(sessionId: string): Promise<void>;
   updateAccountSettings(userId: string, changes: { displayName?: string; timeZone?: string }): Promise<{ displayName: string; timeZone: string }>;
   getAccountSettings(userId: string): Promise<{ email: string; displayName: string; timeZone: string } | null>;
+  getPublicAccount(userId: string): Promise<{ displayName: string; status: AccountStatus } | null>;
 }
 
 export interface SessionSummary {
