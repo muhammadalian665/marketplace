@@ -3,9 +3,10 @@ import { writeOutbox } from "@ibm/platform";
 import { RuleViolationError } from "@ibm/shared";
 import type { ImageType, MediaAssetState, MediaPurpose } from "../domain/media-asset.js";
 import type { MediaEvent, MediaStore, ProcessingRecord, StoredMediaAsset } from "../application/ports.js";
+import type { CatalogRow, CatalogStore } from "../application/media-catalog.js";
 import { uuidv7 } from "@ibm/shared";
 
-export class PrismaMediaStore implements MediaStore {
+export class PrismaMediaStore implements MediaStore, CatalogStore {
   constructor(private readonly db: PrismaClient | Tx) {}
 
   transaction<T>(fn: (store: MediaStore) => Promise<T>): Promise<T> {
@@ -48,6 +49,18 @@ export class PrismaMediaStore implements MediaStore {
     });
     if (r.variants.length)
       await this.db.mediaVariant.createMany({ data: r.variants.map((v) => ({ id: uuidv7(), mediaAssetId: id, ...v })) });
+  }
+
+  async findMany(ids: readonly string[]): Promise<CatalogRow[]> {
+    const rows = await this.db.mediaAsset.findMany({ where: { id: { in: [...ids] } }, include: { variants: { select: { kind: true, storageKey: true } } } });
+    return rows.map((m) => ({
+      id: m.id, ownerId: m.ownerId, purpose: m.purpose, status: m.status, declaredBytes: m.declaredBytes, width: m.width, height: m.height,
+      version: m.version, variants: m.variants, originalKey: m.originalKey, quarantineKey: m.quarantineKey,
+    }));
+  }
+
+  async markDeleted(id: string, expectedVersion: number): Promise<boolean> {
+    return (await this.db.mediaAsset.updateMany({ where: { id, version: expectedVersion }, data: { status: "DELETED", deletedAt: new Date(), version: { increment: 1 } } })).count === 1;
   }
 
   async emit(events: MediaEvent[]): Promise<void> {
