@@ -308,6 +308,12 @@ importers:
 
   packages/modules:
     dependencies:
+      '@ibm/db':
+        specifier: workspace:*
+        version: link:../db
+      '@ibm/platform':
+        specifier: workspace:*
+        version: link:../platform
       '@ibm/shared':
         specifier: workspace:*
         version: link:../shared

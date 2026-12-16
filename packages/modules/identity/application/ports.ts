@@ -13,3 +13,40 @@ export interface TokenFactory {
   issue(ttlMs: number, now: Date): IssuedToken;
   hashOf(raw: string): string;
 }
+
+export type RegistrableRole = "AUTHOR" | "ILLUSTRATOR";
+
+export interface NewUserRecord {
+  id: string;
+  email: string;
+  passwordHash: string;
+  displayName: string;
+  role: RegistrableRole;
+  timeZone: string;
+}
+
+export interface OutgoingEvent {
+  type: string;
+  aggregateType: string;
+  aggregateId: string;
+  payload: Record<string, unknown>;
+  occurredAt: Date;
+}
+
+/** Work done inside one database transaction (SAD section 21). */
+export interface IdentityUnitOfWork {
+  emailExists(email: string): Promise<boolean>;
+  /** Throws EmailTakenError if a concurrent registration took the email. */
+  insertUser(user: NewUserRecord): Promise<void>;
+  insertEmailVerificationToken(t: { id: string; userId: string; tokenHash: string; expiresAt: Date }): Promise<void>;
+  emit(events: OutgoingEvent[]): Promise<void>;
+}
+
+export interface IdentityStore {
+  transaction<T>(fn: (uow: IdentityUnitOfWork) => Promise<T>): Promise<T>;
+}
+
+/** Seals secrets that travel through the outbox (raw tokens are never stored in plain text). */
+export interface Sealer {
+  seal(plain: string): string;
+}
