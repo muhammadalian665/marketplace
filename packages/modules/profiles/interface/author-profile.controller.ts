@@ -7,7 +7,11 @@ import { AuthorProfiles } from "../application/author-profiles.js";
 export const AUTHOR_PROFILES = Symbol.for("ibm.profiles.AuthorProfiles");
 
 const authorProfileSchema = z
-  .object({ bio: z.string().max(2000).nullable(), country: z.string().trim().toUpperCase().nullable() })
+  .object({
+    bio: z.string().max(2000).nullable(),
+    country: z.string().trim().toUpperCase().nullable(),
+    photoMediaId: z.string().uuid().nullable().optional(),
+  })
   .strict();
 
 /** GET and PUT /me/author-profile (FR-PROF-01). Not found for other roles. */

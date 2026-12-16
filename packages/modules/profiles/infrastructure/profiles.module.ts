@@ -18,7 +18,11 @@ import { PrismaProfilesStore } from "./prisma-profiles-store.js";
   imports: [IdentityModule, AdministrationModule, MediaModule],
   controllers: [AuthorProfileController, IllustratorProfileController, PortfolioController, IllustratorsController],
   providers: [
-    { provide: AUTHOR_PROFILES, inject: [PRISMA], useFactory: (db: PrismaClient) => new AuthorProfiles(new PrismaProfilesStore(db)) },
+    {
+      provide: AUTHOR_PROFILES,
+      inject: [PRISMA, MEDIA_CATALOG],
+      useFactory: (db: PrismaClient, media: MediaCatalog) => new AuthorProfiles(new PrismaProfilesStore(db), media),
+    },
     {
       provide: ILLUSTRATOR_PROFILES,
       inject: [PRISMA, REFERENCE_DATA, MEDIA_CATALOG],

@@ -3,6 +3,7 @@ import type { IllustratorProfileState } from "../domain/illustrator-profile.js";
 export interface AuthorProfileData {
   bio: string | null;
   country: string | null;
+  photoMediaId: string | null;
 }
 
 export interface ProfilesStore {

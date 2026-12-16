@@ -22,9 +22,9 @@ run("/api/v1/me/author-profile", () => {
 
   it("creates and reads an author profile; country must be a real code", async () => {
     const { cookie } = await signedInUser(app, "AUTHOR");
-    expect((await app.inject({ method: "GET", url: "/api/v1/me/author-profile", headers: { cookie } })).json()).toEqual({ bio: null, country: null });
+    expect((await app.inject({ method: "GET", url: "/api/v1/me/author-profile", headers: { cookie } })).json()).toMatchObject({ bio: null, country: null, photoUrl: null });
     const put = await app.inject({ method: "PUT", url: "/api/v1/me/author-profile", headers: { origin, cookie }, payload: { bio: "I write bedtime stories.", country: "gb" } });
-    expect(put.json()).toEqual({ bio: "I write bedtime stories.", country: "GB" });
+    expect(put.json()).toMatchObject({ bio: "I write bedtime stories.", country: "GB" });
     const bad = await app.inject({ method: "PUT", url: "/api/v1/me/author-profile", headers: { origin, cookie }, payload: { bio: null, country: "XX" } });
     expect(bad.statusCode).toBe(422);
   });

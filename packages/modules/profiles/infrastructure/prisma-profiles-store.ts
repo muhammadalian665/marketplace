@@ -13,7 +13,7 @@ export class PrismaProfilesStore implements ProfilesStore {
   constructor(private readonly db: Db) {}
 
   async getAuthorProfile(userId: string): Promise<AuthorProfileData | null> {
-    return this.db.authorProfile.findUnique({ where: { userId }, select: { bio: true, country: true } });
+    return this.db.authorProfile.findUnique({ where: { userId }, select: { bio: true, country: true, photoMediaId: true } });
   }
 
   async saveAuthorProfile(userId: string, data: AuthorProfileData): Promise<AuthorProfileData> {
@@ -21,7 +21,7 @@ export class PrismaProfilesStore implements ProfilesStore {
       where: { userId },
       create: { userId, ...data },
       update: { ...data, version: { increment: 1 } },
-      select: { bio: true, country: true },
+      select: { bio: true, country: true, photoMediaId: true },
     });
   }
 
