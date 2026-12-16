@@ -1,18 +1,13 @@
 import type { NextConfig } from "next";
 
 /**
- * The browser talks to the API at /api/v1 on the web origin; Next.js forwards it to the
- * API service, so the session cookie and the Origin check stay same-origin (SAD 14).
+ * The browser calls /api/v1 on the web origin; app/api/v1/[...path]/route.ts forwards it
+ * to the API at request time (not a build-time rewrite, so one image runs everywhere).
  * apps/web never imports server packages (SDD 2, rule 4).
  */
-const API_URL = process.env.API_URL ?? "http://localhost:4000";
-
 const config: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
-  async rewrites() {
-    return [{ source: "/api/v1/:path*", destination: `${API_URL}/api/v1/:path*` }];
-  },
   async headers() {
     return [
       {

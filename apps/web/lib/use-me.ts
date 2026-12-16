@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { api, ApiError, type Me } from "./api";
 
@@ -10,6 +10,9 @@ import { api, ApiError, type Me } from "./api";
  */
 export function useMe(opts: { required?: boolean } = { required: true }) {
   const router = useRouter();
+  // Re-read on every route change: the header lives in the layout, which client-side
+  // navigation does not remount, so it must notice sign-in and sign-out.
+  const pathname = usePathname();
   const [me, setMe] = useState<Me | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -28,7 +31,7 @@ export function useMe(opts: { required?: boolean } = { required: true }) {
 
   useEffect(() => {
     void reload();
-  }, [reload]);
+  }, [reload, pathname]);
 
   return { me, loading, reload };
 }
