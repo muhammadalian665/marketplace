@@ -1,0 +1,74 @@
+import type { PrismaClient, Tx } from "@ibm/db";
+import { money, RuleViolationError, isCurrency, type Money } from "@ibm/shared";
+import type { IllustratorProfileState } from "../domain/illustrator-profile.js";
+import type { AuthorProfileData, ProfilesStore } from "../application/ports.js";
+
+type Db = PrismaClient | Tx;
+
+function toMoney(minor: bigint | null, currency: string | null): Money | null {
+  return minor === null || !currency || !isCurrency(currency) ? null : money(minor, currency);
+}
+
+export class PrismaProfilesStore implements ProfilesStore {
+  constructor(private readonly db: Db) {}
+
+  async getAuthorProfile(userId: string): Promise<AuthorProfileData | null> {
+    return this.db.authorProfile.findUnique({ where: { userId }, select: { bio: true, country: true } });
+  }
+
+  async saveAuthorProfile(userId: string, data: AuthorProfileData): Promise<AuthorProfileData> {
+    return this.db.authorProfile.upsert({
+      where: { userId },
+      create: { userId, ...data },
+      update: { ...data, version: { increment: 1 } },
+      select: { bio: true, country: true },
+    });
+  }
+
+  async getIllustratorProfile(userId: string): Promise<IllustratorProfileState | null> {
+    await this.db.$queryRaw`SELECT 1 FROM illustrator_profiles WHERE user_id = ${userId}::uuid FOR UPDATE`;
+    const p = await this.db.illustratorProfile.findUnique({
+      where: { userId },
+      include: { styles: { select: { styleId: true } }, genres: { select: { genreId: true } }, ageGroups: { select: { ageGroupId: true } } },
+    });
+    if (!p) return null;
+    return {
+      userId: p.userId, bio: p.bio, country: p.country,
+      styleIds: p.styles.map((x) => x.styleId), genreIds: p.genres.map((x) => x.genreId), ageGroupIds: p.ageGroups.map((x) => x.ageGroupId),
+      priceMin32: toMoney(p.priceMin32Minor, p.priceCurrency), priceMax32: toMoney(p.priceMax32Minor, p.priceCurrency),
+      perSpreadRate: toMoney(p.perSpreadRateMinor, p.priceCurrency),
+      availability: p.availability, availableFrom: p.availableFrom ? p.availableFrom.toISOString().slice(0, 10) : null,
+      booksIllustrated: p.booksIllustrated, watermarkOptIn: p.watermarkOptIn,
+      reviewStatus: p.reviewStatus, rejectionReason: p.rejectionReason, visibility: p.visibility, version: p.version,
+    };
+  }
+
+  async saveIllustratorProfile(s: IllustratorProfileState, expectedVersion: number | null): Promise<void> {
+    const data = {
+      bio: s.bio, country: s.country,
+      priceMin32Minor: s.priceMin32?.amountMinor ?? null, priceMax32Minor: s.priceMax32?.amountMinor ?? null,
+      priceCurrency: s.priceMin32?.currency ?? null, perSpreadRateMinor: s.perSpreadRate?.amountMinor ?? null,
+      availability: s.availability, availableFrom: s.availableFrom ? new Date(`${s.availableFrom}T00:00:00Z`) : null,
+      booksIllustrated: s.booksIllustrated, watermarkOptIn: s.watermarkOptIn,
+      reviewStatus: s.reviewStatus, rejectionReason: s.rejectionReason, visibility: s.visibility, version: s.version,
+    };
+    if (expectedVersion === null) {
+      await this.db.illustratorProfile.create({ data: { userId: s.userId, ...data } });
+    } else {
+      const r = await this.db.illustratorProfile.updateMany({ where: { userId: s.userId, version: expectedVersion }, data });
+      if (r.count !== 1) throw new RuleViolationError("stale", "The profile was changed by another request. Reload and try again.");
+    }
+    const userId = s.userId;
+    await this.db.illustratorStyle.deleteMany({ where: { illustratorId: userId } });
+    await this.db.illustratorGenre.deleteMany({ where: { illustratorId: userId } });
+    await this.db.illustratorAgeGroup.deleteMany({ where: { illustratorId: userId } });
+    if (s.styleIds.length) await this.db.illustratorStyle.createMany({ data: s.styleIds.map((styleId) => ({ illustratorId: userId, styleId })) });
+    if (s.genreIds.length) await this.db.illustratorGenre.createMany({ data: s.genreIds.map((genreId) => ({ illustratorId: userId, genreId })) });
+    if (s.ageGroupIds.length) await this.db.illustratorAgeGroup.createMany({ data: s.ageGroupIds.map((ageGroupId) => ({ illustratorId: userId, ageGroupId })) });
+  }
+
+  transaction<T>(fn: (store: ProfilesStore) => Promise<T>): Promise<T> {
+    if (!("$transaction" in this.db)) return fn(this);
+    return (this.db as PrismaClient).$transaction((tx) => fn(new PrismaProfilesStore(tx)));
+  }
+}
