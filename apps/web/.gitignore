@@ -1,2 +1,4 @@
 .next/
 *.tsbuildinfo
+test-results/
+playwright-report/
