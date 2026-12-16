@@ -13,7 +13,7 @@ import { AccountSettings } from "../application/account-settings.js";
 import { TotpMfaCrypto } from "./totp.js";
 import { AuthenticateSession } from "../application/authenticate-session.js";
 import { RATE_LIMITER, type RateLimiter } from "@ibm/platform";
-import { AdminGuard, AUTHENTICATE_SESSION, SessionGuard } from "../interface/session.guard.js";
+import { AdminGuard, AUTHENTICATE_SESSION, OptionalSessionGuard, SessionGuard } from "../interface/session.guard.js";
 import { BlockAllPendingDeletion, RateLimitedMfaAttempts, RateLimitedSignInAttempts } from "./sign-in-adapters.js";
 import { Argon2PasswordHasher } from "./argon2-hasher.js";
 import { CryptoTokenFactory } from "./crypto-tokens.js";
@@ -82,8 +82,9 @@ import { CONFIRM_PASSWORD_RESET, IdentityController, MANAGE_SESSIONS, MeControll
     },
     { provide: ACCOUNT_SETTINGS, inject: [PRISMA], useFactory: (db: PrismaClient) => new AccountSettings(new PrismaIdentityStore(db)) },
     SessionGuard,
+    OptionalSessionGuard,
     AdminGuard,
   ],
-  exports: [AUTHENTICATE_SESSION, SessionGuard, AdminGuard],
+  exports: [AUTHENTICATE_SESSION, SessionGuard, OptionalSessionGuard, AdminGuard],
 })
 export class IdentityModule {}

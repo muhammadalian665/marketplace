@@ -42,6 +42,23 @@ export class SessionGuard implements CanActivate {
   }
 }
 
+/**
+ * For routes anyone may call that show more to some callers (SDD 5.2 "Anyone (teaser)").
+ * Attaches the Principal when the session is valid and past any MFA step; never refuses.
+ */
+@Injectable()
+export class OptionalSessionGuard implements CanActivate {
+  constructor(@Inject(AUTHENTICATE_SESSION) private readonly authenticate: AuthenticateSession) {}
+
+  async canActivate(ctx: ExecutionContext): Promise<boolean> {
+    const req = ctx.switchToHttp().getRequest<RequestWithPrincipal>();
+    const principal = await this.authenticate.execute(readSessionCookie(req.headers.cookie));
+    // A session that still owes its MFA step is treated as anonymous here.
+    if (principal && (!principal.mfaRequired || principal.mfaVerified)) req.principal = principal;
+    return true;
+  }
+}
+
 /** Administrator endpoints: use after SessionGuard (SDD 5.2: administrator with MFA). */
 @Injectable()
 export class AdminGuard implements CanActivate {
@@ -58,4 +75,9 @@ export const CurrentPrincipal = createParamDecorator((_: unknown, ctx: Execution
   const p = ctx.switchToHttp().getRequest<RequestWithPrincipal>().principal;
   if (!p) throw new UnauthorizedException();
   return p;
+});
+
+/** The caller on routes behind OptionalSessionGuard: the Principal, or null when anonymous. */
+export const OptionalPrincipal = createParamDecorator((_: unknown, ctx: ExecutionContext): Principal | null => {
+  return ctx.switchToHttp().getRequest<RequestWithPrincipal>().principal ?? null;
 });
