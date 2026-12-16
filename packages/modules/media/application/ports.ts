@@ -27,3 +27,27 @@ export interface UploadStorage {
   presignPut(bucket: "quarantine", key: string, contentType: string, contentLength: number): Promise<string>;
   size(bucket: "quarantine", key: string): Promise<number | null>;
 }
+
+/** Facts about an uploaded file, read from its content (SAD 16 stage 4). */
+export interface InspectedImage {
+  /** Detected from magic bytes; null if not JPEG, PNG or WebP. */
+  type: "image/jpeg" | "image/png" | "image/webp" | null;
+  width: number;
+  height: number;
+  bytes: number;
+}
+
+export interface EncodedVariant {
+  kind: "PUBLIC_1600" | "THUMB_400" | "WATERMARKED_1600";
+  body: Buffer;
+  contentType: "image/webp";
+  width: number;
+  height: number;
+}
+
+/** Verification and re-encoding (SAD 16 stages 4-5); implemented with sharp. */
+export interface ImageProcessor {
+  inspect(file: Buffer): Promise<InspectedImage>;
+  /** Re-encodes without metadata; the first variant is the one sent for screening. */
+  variants(file: Buffer, opts: { watermarkText?: string }): Promise<EncodedVariant[]>;
+}
