@@ -28,6 +28,24 @@ export interface PublicIllustrator {
   portfolio: { id: string; caption: string | null; image: string; thumb: string }[];
 }
 
+export interface IllustratorFilters {
+  styleId?: string;
+  genreId?: string;
+  ageGroupId?: string;
+}
+
+/** Opaque cursor over (updatedAt, userId), newest first (SDD 5.1 pagination). */
+function encodeCursor(c: { updatedAt: Date; userId: string }): string {
+  return Buffer.from(`${c.updatedAt.toISOString()}|${c.userId}`).toString("base64url");
+}
+
+function decodeCursor(c: string | undefined): { updatedAt: Date; userId: string } | undefined {
+  if (!c) return undefined;
+  const [at, userId] = Buffer.from(c, "base64url").toString("utf8").split("|");
+  const updatedAt = new Date(at ?? "");
+  return userId && !Number.isNaN(updatedAt.getTime()) ? { updatedAt, userId } : undefined;
+}
+
 /** GET /illustrators/{id}: public profile and portfolio (FR-DISC-01 eligibility, SDD 11.1, BRULE-02). */
 export class PublicIllustrators {
   constructor(
@@ -36,6 +54,26 @@ export class PublicIllustrators {
     private readonly accounts: PublicAccountLookup,
     private readonly reference: ReferenceNames,
   ) {}
+
+  /**
+   * GET /illustrators: publicly listable illustrators with their approved work (FR-DISC-01,
+   * SDD 11.1). Each candidate passes the same checks as the single profile, so nothing
+   * appears in the list that its own page would hide.
+   */
+  async list(filters: IllustratorFilters, limit: number, cursor: string | undefined): Promise<{ items: PublicIllustrator[]; nextCursor: string | null }> {
+    const size = Math.min(Math.max(1, limit), 50);
+    const rows = await this.store.listListableCandidates({ ...filters, limit: size + 1, after: decodeCursor(cursor) });
+    const page = rows.slice(0, size);
+    const items: PublicIllustrator[] = [];
+    for (const r of page) {
+      try {
+        items.push(await this.get(r.userId));
+      } catch (e) {
+        if (!(e instanceof NotFoundError)) throw e;
+      }
+    }
+    return { items, nextCursor: rows.length > size ? encodeCursor(page[page.length - 1]!) : null };
+  }
 
   async get(userId: string): Promise<PublicIllustrator> {
     const state = await this.store.transaction((s) => s.getIllustratorProfile(userId));

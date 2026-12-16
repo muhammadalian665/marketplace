@@ -56,6 +56,23 @@ run("GET /api/v1/illustrators/{id} (public profile)", () => {
     expect(res.body).not.toContain(email);
   });
 
+  it("lists the approved profile in GET /illustrators with its work, filtered and paged (FR-DISC-01)", async () => {
+    const style = (await app.inject({ method: "GET", url: "/api/v1/reference/styles" })).json().items[0].id;
+    const ids: string[] = [];
+    let cursor: string | null = null;
+    do {
+      const r: Awaited<ReturnType<typeof app.inject>> = await app.inject({ method: "GET", url: `/api/v1/illustrators?limit=50&styleId=${style}${cursor ? `&cursor=${cursor}` : ""}` });
+      expect(r.statusCode).toBe(200);
+      expect(r.body).not.toContain(email);
+      ids.push(...r.json().items.map((i: { id: string }) => i.id));
+      cursor = r.json().nextCursor;
+    } while (cursor);
+    expect(ids).toContain(id);
+    const one = await app.inject({ method: "GET", url: "/api/v1/illustrators?limit=1" });
+    expect(one.json().items.length).toBeLessThanOrEqual(1);
+    expect((await app.inject({ method: "GET", url: "/api/v1/illustrators?limit=500" })).statusCode).toBe(422);
+  });
+
   it("is not found when hidden or when the account is suspended", async () => {
     await db.illustratorProfile.update({ where: { userId: id }, data: { visibility: "HIDDEN" } });
     expect((await get()).statusCode).toBe(404);

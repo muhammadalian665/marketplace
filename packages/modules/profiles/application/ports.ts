@@ -15,6 +15,11 @@ export interface ProfilesStore {
   getIllustratorProfile(userId: string): Promise<IllustratorProfileState | null>;
   saveIllustratorProfile(state: IllustratorProfileState, expectedVersion: number | null): Promise<void>;
   transaction<T>(fn: (store: ProfilesStore) => Promise<T>): Promise<T>;
+  /**
+   * Approved, visible illustrator ids for discovery, newest change first, after a cursor id;
+   * account status and portfolio size are checked by the caller (SDD 11.1).
+   */
+  listListableCandidates(q: { styleId?: string; genreId?: string; ageGroupId?: string; limit: number; after?: { updatedAt: Date; userId: string } }): Promise<{ userId: string; updatedAt: Date }[]>;
   listPortfolio(userId: string): Promise<PortfolioItemRecord[]>;
   insertPortfolioItem(item: PortfolioItemRecord & { illustratorId: string }): Promise<void>;
   updatePortfolioCaption(userId: string, itemId: string, caption: string | null): Promise<boolean>;

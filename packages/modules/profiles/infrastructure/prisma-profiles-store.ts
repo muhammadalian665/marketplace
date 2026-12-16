@@ -98,6 +98,24 @@ export class PrismaProfilesStore implements ProfilesStore {
     return item;
   }
 
+  async listListableCandidates(q: { styleId?: string; genreId?: string; ageGroupId?: string; limit: number; after?: { updatedAt: Date; userId: string } }) {
+    return this.db.illustratorProfile.findMany({
+      where: {
+        reviewStatus: "APPROVED",
+        visibility: "VISIBLE",
+        ...(q.styleId ? { styles: { some: { styleId: q.styleId } } } : {}),
+        ...(q.genreId ? { genres: { some: { genreId: q.genreId } } } : {}),
+        ...(q.ageGroupId ? { ageGroups: { some: { ageGroupId: q.ageGroupId } } } : {}),
+        ...(q.after
+          ? { OR: [{ updatedAt: { lt: q.after.updatedAt } }, { updatedAt: q.after.updatedAt, userId: { lt: q.after.userId } }] }
+          : {}),
+      },
+      select: { userId: true, updatedAt: true },
+      orderBy: [{ updatedAt: "desc" }, { userId: "desc" }],
+      take: q.limit,
+    });
+  }
+
   transaction<T>(fn: (store: ProfilesStore) => Promise<T>): Promise<T> {
     if (!("$transaction" in this.db)) return fn(this);
     return (this.db as PrismaClient).$transaction((tx) => fn(new PrismaProfilesStore(tx)));
