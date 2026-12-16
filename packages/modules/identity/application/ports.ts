@@ -50,6 +50,15 @@ export interface IdentityUnitOfWork {
   revokeSession(tokenHash: string, at: Date): Promise<void>;
   findSessionWithUser(tokenHash: string): Promise<SessionWithUser | null>;
   touchSession(sessionId: string, userId: string, lastSeenAt: Date, idleExpiresAt: Date): Promise<void>;
+  findUserForPasswordResetById(userId: string): Promise<{ email: string; displayName: string } | null>;
+  findUserForPasswordReset(email: string): Promise<{ id: string; email: string; displayName: string; status: AccountStatus } | null>;
+  insertPasswordResetToken(t: { id: string; userId: string; tokenHash: string; expiresAt: Date }): Promise<void>;
+  /** Locks the token row for the rest of the transaction. */
+  findPasswordResetToken(tokenHash: string): Promise<{ id: string; userId: string; expiresAt: Date; usedAt: Date | null } | null>;
+  markPasswordResetTokenUsed(id: string, at: Date): Promise<void>;
+  /** Also invalidates every other unused reset token of the user. */
+  setPassword(userId: string, passwordHash: string, at: Date): Promise<{ email: string; displayName: string }>;
+  revokeAllSessions(userId: string, at: Date): Promise<number>;
 }
 
 export interface SessionWithUser {

@@ -72,6 +72,38 @@ class PrismaIdentityUnitOfWork implements IdentityUnitOfWork {
     await this.tx.user.update({ where: { id: userId }, data: { lastActiveAt: lastSeenAt } });
   }
 
+  async findUserForPasswordResetById(userId: string) {
+    return this.tx.user.findUnique({ where: { id: userId }, select: { email: true, displayName: true } });
+  }
+
+  async findUserForPasswordReset(email: string) {
+    return this.tx.user.findUnique({ where: { email }, select: { id: true, email: true, displayName: true, status: true } });
+  }
+
+  async insertPasswordResetToken(t: { id: string; userId: string; tokenHash: string; expiresAt: Date }): Promise<void> {
+    await this.tx.passwordResetToken.create({ data: t });
+  }
+
+  async findPasswordResetToken(tokenHash: string) {
+    const rows = await this.tx.$queryRaw<{ id: string; user_id: string; expires_at: Date; used_at: Date | null }[]>`
+      SELECT id, user_id, expires_at, used_at FROM password_reset_tokens WHERE token_hash = ${tokenHash} FOR UPDATE`;
+    const r = rows[0];
+    return r ? { id: r.id, userId: r.user_id, expiresAt: r.expires_at, usedAt: r.used_at } : null;
+  }
+
+  async markPasswordResetTokenUsed(id: string, at: Date): Promise<void> {
+    await this.tx.passwordResetToken.update({ where: { id }, data: { usedAt: at } });
+  }
+
+  async setPassword(userId: string, passwordHash: string, at: Date) {
+    await this.tx.passwordResetToken.updateMany({ where: { userId, usedAt: null }, data: { usedAt: at } });
+    return this.tx.user.update({ where: { id: userId }, data: { passwordHash, version: { increment: 1 } }, select: { email: true, displayName: true } });
+  }
+
+  async revokeAllSessions(userId: string, at: Date): Promise<number> {
+    return (await this.tx.session.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: at } })).count;
+  }
+
   async emit(events: OutgoingEvent[]): Promise<void> {
     await writeOutbox(this.tx, events);
   }
