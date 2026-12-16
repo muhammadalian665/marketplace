@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
 
 /**
@@ -29,8 +29,10 @@ run("runtime smoke test", () => {
       }
       expect(status, output).toBe(200);
     } finally {
-      child.kill();
-      if (process.platform === "win32" && child.pid) spawn("taskkill", ["/pid", String(child.pid), "/T", "/F"]);
+      // Kill the whole tree (shell -> pnpm -> tsx -> node) before the shell goes, or the
+      // server is orphaned and keeps running; on Windows this must finish synchronously.
+      if (process.platform === "win32" && child.pid) spawnSync("taskkill", ["/pid", String(child.pid), "/T", "/F"]);
+      else child.kill();
     }
   }, 45_000);
 });
