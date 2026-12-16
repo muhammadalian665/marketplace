@@ -27,6 +27,17 @@ run("S3ObjectStorage (integration)", () => {
     expect(await storage.size("quarantine", key)).toBeNull();
   });
 
+  it("lets the web origin, and only it, upload to quarantine from a browser (CORS)", async () => {
+    await storage.ensureBuckets(["http://localhost:3000"]);
+    const url = await storage.presignPut("quarantine", `cors/${Date.now()}.png`, "image/png", 3);
+    const preflight = (origin: string) =>
+      fetch(url, { method: "OPTIONS", headers: { origin, "access-control-request-method": "PUT", "access-control-request-headers": "content-type" } });
+    const ok = await preflight("http://localhost:3000");
+    expect(ok.headers.get("access-control-allow-origin")).toBe("http://localhost:3000");
+    const bad = await preflight("https://evil.example");
+    expect(bad.headers.get("access-control-allow-origin")).not.toBe("https://evil.example");
+  });
+
   it("keeps private buckets private and serves public-media anonymously", async () => {
     const key = `test/${Date.now()}.txt`;
     await storage.put("originals", key, Buffer.from("secret"), "text/plain");

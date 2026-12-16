@@ -1,6 +1,6 @@
 import {
   CopyObjectCommand, CreateBucketCommand, DeleteObjectCommand, GetObjectCommand, HeadBucketCommand, HeadObjectCommand,
-  PutBucketPolicyCommand, PutBucketVersioningCommand, PutObjectCommand, S3Client,
+  PutBucketCorsCommand, PutBucketPolicyCommand, PutBucketVersioningCommand, PutObjectCommand, S3Client,
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
@@ -100,8 +100,12 @@ export class S3ObjectStorage implements ObjectStorage {
     return `${this.cfg.publicBaseUrl.replace(/\/$/, "")}/${key}`;
   }
 
-  /** Creates missing buckets, enables versioning on private ones and public read on public-media only. Idempotent. */
-  async ensureBuckets(): Promise<void> {
+  /**
+   * Creates missing buckets, enables versioning on private ones and public read on
+   * public-media only. Browsers upload straight to quarantine (SAD 16), so that bucket
+   * allows PUT from the web app's origin only. Idempotent.
+   */
+  async ensureBuckets(webOrigins: readonly string[] = []): Promise<void> {
     for (const name of BUCKETS) {
       const Bucket = this.bucket(name);
       try {
@@ -119,6 +123,14 @@ export class S3ObjectStorage implements ObjectStorage {
       Statement: [{ Effect: "Allow", Principal: "*", Action: ["s3:GetObject"], Resource: [`arn:aws:s3:::${publicBucket}/*`] }],
     };
     await this.s3.send(new PutBucketPolicyCommand({ Bucket: publicBucket, Policy: JSON.stringify(policy) })).catch(() => undefined);
+    if (webOrigins.length > 0) {
+      await this.s3.send(new PutBucketCorsCommand({
+        Bucket: this.bucket("quarantine"),
+        CORSConfiguration: {
+          CORSRules: [{ AllowedOrigins: webOrigins.map((o) => new URL(o).origin), AllowedMethods: ["PUT"], AllowedHeaders: ["content-type"], MaxAgeSeconds: 600 }],
+        },
+      }));
+    }
   }
 }
 
