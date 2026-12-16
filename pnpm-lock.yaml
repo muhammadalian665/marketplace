@@ -201,9 +201,15 @@ importers:
         specifier: ^5.22.0
         version: 5.22.0(prisma@5.22.0)
     devDependencies:
+      '@types/node':
+        specifier: ^22.0.0
+        version: 22.20.8
       prisma:
         specifier: ^5.22.0
         version: 5.22.0
+      typescript:
+        specifier: ^5.6.0
+        version: 5.9.3
 
   packages/modules:
     dependencies:
