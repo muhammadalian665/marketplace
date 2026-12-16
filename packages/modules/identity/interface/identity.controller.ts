@@ -7,9 +7,10 @@ import { SignIn, SignOut } from "../application/sign-in.js";
 import { ConfirmPasswordReset, RequestPasswordReset } from "../application/password-reset.js";
 import { ManageSessions } from "../application/manage-sessions.js";
 import { MfaEnrollment } from "../application/mfa-enrollment.js";
+import { VerifySessionMfa } from "../application/verify-session-mfa.js";
 import type { Principal } from "../application/authenticate-session.js";
 import { clearedSessionCookie, readSessionCookie, sessionCookie } from "./session-cookie.js";
-import { CurrentPrincipal, SessionGuard } from "./session.guard.js";
+import { AllowWithoutMfa, CurrentPrincipal, SessionGuard } from "./session.guard.js";
 
 export const REGISTER_USER = Symbol.for("ibm.identity.RegisterUser");
 export const VERIFY_EMAIL = Symbol.for("ibm.identity.VerifyEmail");
@@ -21,6 +22,12 @@ export const CONFIRM_PASSWORD_RESET = Symbol.for("ibm.identity.ConfirmPasswordRe
 export const MANAGE_SESSIONS = Symbol.for("ibm.identity.ManageSessions");
 
 export const MFA_ENROLLMENT = Symbol.for("ibm.identity.MfaEnrollment");
+export const VERIFY_SESSION_MFA = Symbol.for("ibm.identity.VerifySessionMfa");
+
+const mfaStepSchema = z
+  .object({ code: z.string().trim().max(20).optional(), recoveryCode: z.string().trim().max(40).optional() })
+  .strict()
+  .refine((v) => !!v.code !== !!v.recoveryCode, { message: "Provide either code or recoveryCode." });
 
 const mfaCodeSchema = z.object({ code: z.string().trim().max(20) }).strict();
 const sessionIdSchema = z.string().uuid();
@@ -139,9 +146,24 @@ export class SessionsController {
   }
 }
 
-/** TOTP enrollment for the signed-in user (FR-AUTH-05). */
+/** POST /auth/sessions/current/mfa: the MFA step after password sign-in (FR-AUTH-05). */
+@Controller("auth/sessions/current/mfa")
+@UseGuards(SessionGuard)
+@AllowWithoutMfa()
+export class MfaStepController {
+  constructor(@Inject(VERIFY_SESSION_MFA) private readonly verify: VerifySessionMfa) {}
+
+  @Post()
+  @HttpCode(204)
+  async step(@CurrentPrincipal() p: Principal, @Body() body: unknown): Promise<void> {
+    await this.verify.execute(p.userId, p.sessionId, parseInput(mfaStepSchema, body));
+  }
+}
+
+/** TOTP enrollment for the signed-in user (FR-AUTH-05). Open before the MFA step so administrators can enrol. */
 @Controller("me/mfa")
 @UseGuards(SessionGuard)
+@AllowWithoutMfa()
 export class MfaController {
   constructor(@Inject(MFA_ENROLLMENT) private readonly enrollment: MfaEnrollment) {}
 
@@ -161,9 +183,13 @@ export class MfaController {
 /** GET /me: the signed-in account (SDD 5.2). */
 @Controller("me")
 @UseGuards(SessionGuard)
+@AllowWithoutMfa()
 export class MeController {
   @Get()
   me(@CurrentPrincipal() p: Principal) {
-    return { userId: p.userId, role: p.role, accountStatus: p.accountStatus, emailVerified: p.emailVerified, mfaVerified: p.mfaVerified };
+    return {
+      userId: p.userId, role: p.role, accountStatus: p.accountStatus, emailVerified: p.emailVerified,
+      mfaRequired: p.mfaRequired, mfaEnabled: p.mfaEnabled, mfaVerified: p.mfaVerified,
+    };
   }
 }

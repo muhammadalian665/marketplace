@@ -30,7 +30,7 @@ export interface SignInResult {
   absoluteExpiresAt: Date;
   userId: string;
   role: "AUTHOR" | "ILLUSTRATOR" | "ADMINISTRATOR";
-  /** Administrators must complete TOTP before admin endpoints open (FR-AUTH-05). */
+  /** TOTP must be completed before the session can be used: always for administrators, and for users who enabled MFA (FR-AUTH-05). */
   mfaRequired: boolean;
   /** D-89: a voluntarily scheduled deletion can be cancelled during recovery. */
   pendingDeletion: boolean;
@@ -87,7 +87,7 @@ export class SignIn {
 
     return {
       sessionToken: token.raw, absoluteExpiresAt: times.absoluteExpiresAt, userId: user.id, role: user.role,
-      mfaRequired: user.role === "ADMINISTRATOR", pendingDeletion: user.status === "PENDING_DELETION", reactivated,
+      mfaRequired: user.role === "ADMINISTRATOR" || user.mfaEnabled, pendingDeletion: user.status === "PENDING_DELETION", reactivated,
     };
   }
 }

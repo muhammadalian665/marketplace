@@ -39,7 +39,11 @@ class PrismaIdentityUnitOfWork implements IdentityUnitOfWork {
   }
 
   async findUserForSignIn(email: string): Promise<SignInUser | null> {
-    return this.tx.user.findUnique({ where: { email }, select: { id: true, passwordHash: true, role: true, status: true } });
+    const u = await this.tx.user.findUnique({
+      where: { email },
+      select: { id: true, passwordHash: true, role: true, status: true, mfaSecret: { select: { confirmedAt: true } } },
+    });
+    return u ? { id: u.id, passwordHash: u.passwordHash, role: u.role, status: u.status, mfaEnabled: !!u.mfaSecret?.confirmedAt } : null;
   }
 
   async reactivate(userId: string): Promise<void> {
@@ -57,12 +61,12 @@ class PrismaIdentityUnitOfWork implements IdentityUnitOfWork {
   async findSessionWithUser(tokenHash: string): Promise<SessionWithUser | null> {
     const s = await this.tx.session.findUnique({
       where: { tokenHash },
-      include: { user: { select: { role: true, status: true, emailVerifiedAt: true } } },
+      include: { user: { select: { role: true, status: true, emailVerifiedAt: true, mfaSecret: { select: { confirmedAt: true } } } } },
     });
     if (!s) return null;
     return {
       sessionId: s.id, userId: s.userId, role: s.user.role, accountStatus: s.user.status,
-      emailVerified: s.user.emailVerifiedAt !== null, mfaVerified: s.mfaVerified,
+      emailVerified: s.user.emailVerifiedAt !== null, mfaEnabled: !!s.user.mfaSecret?.confirmedAt, mfaVerified: s.mfaVerified,
       lastSeenAt: s.lastSeenAt, idleExpiresAt: s.idleExpiresAt, absoluteExpiresAt: s.absoluteExpiresAt, revokedAt: s.revokedAt,
     };
   }

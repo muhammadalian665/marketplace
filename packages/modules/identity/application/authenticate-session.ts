@@ -9,6 +9,9 @@ export interface Principal {
   role: "AUTHOR" | "ILLUSTRATOR" | "ADMINISTRATOR";
   accountStatus: AccountStatus;
   emailVerified: boolean;
+  /** Administrators always; others once they enable MFA (SAD 14). */
+  mfaRequired: boolean;
+  mfaEnabled: boolean;
   mfaVerified: boolean;
 }
 
@@ -30,7 +33,8 @@ export class AuthenticateSession {
         await uow.touchSession(s.sessionId, s.userId, now, touchedIdleExpiry(s.role, s, now));
       return {
         userId: s.userId, sessionId: s.sessionId, role: s.role, accountStatus: s.accountStatus,
-        emailVerified: s.emailVerified, mfaVerified: s.mfaVerified,
+        emailVerified: s.emailVerified, mfaRequired: s.role === "ADMINISTRATOR" || s.mfaEnabled,
+        mfaEnabled: s.mfaEnabled, mfaVerified: s.mfaVerified,
       };
     });
   }

@@ -86,6 +86,7 @@ export interface SessionWithUser {
   role: "AUTHOR" | "ILLUSTRATOR" | "ADMINISTRATOR";
   accountStatus: AccountStatus;
   emailVerified: boolean;
+  mfaEnabled: boolean;
   mfaVerified: boolean;
   lastSeenAt: Date;
   idleExpiresAt: Date;
@@ -100,6 +101,7 @@ export interface SignInUser {
   passwordHash: string;
   role: "AUTHOR" | "ILLUSTRATOR" | "ADMINISTRATOR";
   status: AccountStatus;
+  mfaEnabled: boolean;
 }
 
 export interface NewSessionRecord {
