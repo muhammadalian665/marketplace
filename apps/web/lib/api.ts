@@ -125,6 +125,34 @@ export interface ProjectTeaser {
   brief?: string;
 }
 
+export type CandidacyStatus =
+  | "AWAITING_RESPONSE" | "CONSIDERING" | "SELECTED" | "DECLINED_BY_ILLUSTRATOR" | "REJECTED_BY_AUTHOR" | "WITHDRAWN_BY_ILLUSTRATOR"
+  | "CLOSED_WITHOUT_RESPONSE" | "CLOSED_BY_SELECTION" | "CLOSED_BY_PROJECT" | "CLOSED_BY_MODERATION" | "SELECTION_CANCELLED";
+
+/** The author's view of one candidate (GET /projects/{id}/candidacies). */
+export interface Candidate {
+  id: string;
+  status: CandidacyStatus;
+  source: "APPLICATION" | "INVITATION";
+  illustratorId: string;
+  illustratorName: string;
+  message: string | null;
+  createdAt: string;
+  version: number;
+}
+
+/** An illustrator's own candidacy (GET /me/candidacies). */
+export interface MyCandidacy {
+  id: string;
+  status: CandidacyStatus;
+  source: "APPLICATION" | "INVITATION";
+  projectId: string;
+  projectTitle: string;
+  message: string | null;
+  createdAt: string;
+  version: number;
+}
+
 export interface ReferenceItem {
   id: string;
   slug: string;
@@ -257,6 +285,11 @@ export const api = {
   editProject: (id: string, b: Partial<ProjectInput>, version: number) =>
     request<Project>(`/projects/${encodeURIComponent(id)}`, { method: "PATCH", body: b as unknown as Json, headers: { "if-match": `"${version}"` } }).then((r) => r.data),
   publishProject: (id: string) => send<Project>("POST", `/projects/${encodeURIComponent(id)}/publication`),
+  apply: (projectId: string, message: string | null) => send<MyCandidacy>("POST", `/projects/${encodeURIComponent(projectId)}/applications`, { message }),
+  candidates: (projectId: string) => get<{ items: Candidate[] }>(`/projects/${encodeURIComponent(projectId)}/candidacies`),
+  myCandidacies: (status?: CandidacyStatus) => get<{ items: MyCandidacy[] }>(`/me/candidacies${status ? `?status=${status}` : ""}`),
+  declineCandidate: (id: string) => send<{ id: string; status: CandidacyStatus }>("POST", `/candidacies/${encodeURIComponent(id)}/rejection`),
+  withdraw: (id: string) => send<{ id: string; status: CandidacyStatus }>("POST", `/candidacies/${encodeURIComponent(id)}/withdrawal`),
   reference: (kind: "styles" | "genres" | "age-groups") => get<{ items: ReferenceItem[] }>(`/reference/${kind}`),
 
   authorProfile: () => get<AuthorProfile>("/me/author-profile"),
