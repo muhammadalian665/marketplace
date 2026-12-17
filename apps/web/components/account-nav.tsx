@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpen, Compass, LogOut, Palette, UserRound } from "lucide-react";
+import { BookOpen, Compass, LogOut, Palette, Send, UserRound } from "lucide-react";
 import { Button } from "@astryxdesign/core/Button";
 import { Icon } from "@astryxdesign/core/Icon";
 import { HStack } from "@astryxdesign/core/Layout";
@@ -25,6 +25,7 @@ export function AccountNav() {
       {me.role === "AUTHOR" && <TopNavItem label="My projects" href="/my-projects" icon={<Icon icon={BookOpen} />} />}
       {me.role === "AUTHOR" && <TopNavItem label="My profile" href="/account/author-profile" icon={<Icon icon={Palette} />} />}
       {me.role === "ILLUSTRATOR" && <TopNavItem label="Find projects" href="/projects" icon={<Icon icon={Compass} />} />}
+      {me.role === "ILLUSTRATOR" && <TopNavItem label="My applications" href="/my-applications" icon={<Icon icon={Send} />} />}
       {me.role === "ILLUSTRATOR" && <TopNavItem label="My profile" href="/account/illustrator-profile" icon={<Icon icon={Palette} />} />}
       <TopNavItem label={me.displayName} href="/account" icon={<Icon icon={UserRound} />} />
       <Button
