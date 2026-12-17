@@ -107,3 +107,39 @@ test("the author chooses an illustrator, who then steps back (UC-07, UC-08)", as
   await authorPage.close();
   await ill.close();
 });
+
+test("an invited illustrator accepts; the author sees it and revokes another invitation (FR-CAND-02 to 04)", async ({ browser, baseURL }) => {
+  const authorPage = await browser.newPage({ baseURL });
+  await account(authorPage, "author", "E2E Inviter");
+  const { projectId, title } = await publishedProject(authorPage, baseURL!);
+  const headers = { origin: baseURL! };
+
+  const ill = await browser.newPage({ baseURL });
+  const email = await account(ill, "illustrator", "E2E Willow");
+  await markIllustratorApproved(email);
+  const other = await browser.newPage({ baseURL });
+  const otherEmail = await account(other, "illustrator", "E2E Rowan");
+  await markIllustratorApproved(otherEmail);
+
+  const me = async (page: Page) => (await (await page.request.get("/api/v1/me")).json()).userId as string;
+  for (const page of [ill, other]) {
+    const res = await authorPage.request.post(`/api/v1/projects/${projectId}/invitations`, { headers, data: { illustratorId: await me(page) } });
+    expect(res.status()).toBe(201);
+  }
+
+  await ill.goto("/my-applications");
+  await expect(ill.getByText("You are invited.")).toBeVisible();
+  await ill.getByRole("button", { name: `Accept invitation to ${title}` }).click();
+  await expect(ill.getByText("Under consideration")).toBeVisible();
+
+  await authorPage.goto(`/projects/${projectId}`);
+  await expect(authorPage.getByRole("heading", { name: "Applicants and invitations" })).toBeVisible();
+  await expect(authorPage.getByRole("button", { name: "Choose E2E Willow" })).toBeVisible();
+  authorPage.once("dialog", (d) => void d.accept());
+  await authorPage.getByRole("button", { name: "Revoke invitation to E2E Rowan" }).click();
+  await expect(authorPage.getByText("No response")).toBeVisible();
+
+  await other.goto("/my-applications");
+  await expect(other.getByText("No response")).toBeVisible();
+  for (const p of [authorPage, ill, other]) await p.close();
+});
