@@ -15,6 +15,18 @@ export async function markEmailVerified(email: string): Promise<void> {
   await withLocalDb((c) => c.query(`UPDATE users SET email_verified_at = now() WHERE email = $1`, [email]));
 }
 
+/** Stands in for an administrator approving the illustrator (the review screen comes later). */
+export async function markIllustratorApproved(email: string): Promise<void> {
+  await withLocalDb((c) =>
+    c.query(
+      `INSERT INTO illustrator_profiles (user_id, review_status, updated_at)
+       SELECT id, 'APPROVED', now() FROM users WHERE email = $1
+       ON CONFLICT (user_id) DO UPDATE SET review_status = 'APPROVED', updated_at = now()`,
+      [email],
+    ),
+  );
+}
+
 async function withLocalDb(fn: (c: pg.Client) => Promise<unknown>): Promise<void> {
   const url = process.env.DATABASE_URL ?? "postgresql://app:app@localhost:5432/marketplace";
   if (!/@(localhost|127\.0\.0\.1)[:/]/.test(url)) throw new Error("e2e refuses to touch a non-local database");
