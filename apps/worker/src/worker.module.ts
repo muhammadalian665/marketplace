@@ -9,8 +9,10 @@ import { LocalModeration, PrismaMediaStore, ProcessImage, RekognitionModeration,
 import { PrismaProfilesStore, WatermarkText } from "@ibm/modules/profiles";
 import { AccountSettings, PrismaIdentityStore } from "@ibm/modules/identity";
 import { mediaOutboxHandler, registerMediaJobs } from "./media.jobs.js";
+import { registerCandidacyJobs } from "./candidacy.jobs.js";
+import { ExpireInvitations, PrismaCandidacyStore } from "@ibm/modules/candidacy";
 import { OutboxRelayLoop } from "./outbox-relay.loop.js";
-import { BOSS, CONFIG, OUTBOX_HANDLERS, PRISMA, PROCESS_IMAGE } from "./tokens.js";
+import { BOSS, CONFIG, EXPIRE_INVITATIONS, OUTBOX_HANDLERS, PRISMA, PROCESS_IMAGE } from "./tokens.js";
 
 class OutboxRelayService implements OnApplicationBootstrap, OnApplicationShutdown {
   private readonly logger = new Logger("OutboxRelay");
@@ -39,7 +41,11 @@ class OutboxRelayService implements OnApplicationBootstrap, OnApplicationShutdow
 class JobQueueService implements OnApplicationBootstrap, OnApplicationShutdown {
   private readonly logger = new Logger("JobQueue");
 
-  constructor(@Inject(BOSS) private readonly boss: PgBoss, @Inject(PROCESS_IMAGE) private readonly processImage: ProcessImage) {
+  constructor(
+    @Inject(BOSS) private readonly boss: PgBoss,
+    @Inject(PROCESS_IMAGE) private readonly processImage: ProcessImage,
+    @Inject(EXPIRE_INVITATIONS) private readonly expireInvitations: ExpireInvitations,
+  ) {
     boss.on("error", (e) => this.logger.error(e.message));
   }
 
@@ -47,6 +53,7 @@ class JobQueueService implements OnApplicationBootstrap, OnApplicationShutdown {
     await this.boss.start();
     await ensureSchedules(this.boss);
     await registerMediaJobs(this.boss, this.processImage, (e) => this.logger.error(e instanceof Error ? e.message : "process-image failed"));
+    await registerCandidacyJobs(this.boss, this.expireInvitations);
   }
 
   async onApplicationShutdown(): Promise<void> {
@@ -78,6 +85,11 @@ export class WorkerModule {
           useFactory: (clock: Clock) =>
             new ProcessImage(new PrismaMediaStore(deps.db), new S3ObjectStorage(storageConfigFrom(c)), new SharpImageProcessor(), moderation,
               new WatermarkText(new PrismaProfilesStore(deps.db), new AccountSettings(new PrismaIdentityStore(deps.db))), clock),
+        },
+        {
+          provide: EXPIRE_INVITATIONS,
+          inject: [CLOCK],
+          useFactory: (clock: Clock) => new ExpireInvitations(new PrismaCandidacyStore(deps.db), clock),
         },
         { provide: BOSS, useValue: boss },
         JobQueueService,
