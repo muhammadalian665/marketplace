@@ -120,7 +120,7 @@ function ProjectView() {
     return (
       <VStack gap={6}>
         <VStack gap={2}>
-          <Link href="/projects"><Icon icon={ArrowLeft} size="sm" /> All projects</Link>
+          <HStack gap={1} vAlign="center"><Icon icon={ArrowLeft} size="sm" color="accent" /><Link href="/projects">All projects</Link></HStack>
           <Heading level={1}>{teaser.title}</Heading>
           <Text color="secondary">A picture-book project by {teaser.authorName}</Text>
         </VStack>
@@ -167,7 +167,7 @@ function ProjectView() {
   return (
     <VStack gap={6}>
       <VStack gap={2}>
-        <Link href="/my-projects"><Icon icon={ArrowLeft} size="sm" /> My book projects</Link>
+        <HStack gap={1} vAlign="center"><Icon icon={ArrowLeft} size="sm" color="accent" /><Link href="/my-projects">My book projects</Link></HStack>
         <HStack gap={3} vAlign="center" wrap="wrap">
           <StackItem size="fill">
             <Heading level={1}>{p.title}</Heading>
