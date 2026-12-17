@@ -139,6 +139,8 @@ export interface Candidate {
   message: string | null;
   createdAt: string;
   version: number;
+  /** The pending invitation, if any (FR-CAND-04). */
+  pendingInvitation: { id: string; expiresAt: string } | null;
 }
 
 /** An illustrator's own candidacy (GET /me/candidacies). */
@@ -151,6 +153,8 @@ export interface MyCandidacy {
   message: string | null;
   createdAt: string;
   version: number;
+  /** The pending invitation, if any (FR-CAND-03). */
+  pendingInvitation: { id: string; expiresAt: string } | null;
 }
 
 export interface ReferenceItem {
@@ -291,6 +295,10 @@ export const api = {
   declineCandidate: (id: string) => send<{ id: string; status: CandidacyStatus }>("POST", `/candidacies/${encodeURIComponent(id)}/rejection`),
   selectCandidate: (id: string) => send<{ candidacyId: string; projectId: string; projectStatus: ProjectStatus; reopened: string[] }>("POST", `/candidacies/${encodeURIComponent(id)}/selection`),
   cancelSelection: (id: string) => send<{ candidacyId: string; projectId: string; projectStatus: ProjectStatus; reopened: string[] }>("DELETE", `/candidacies/${encodeURIComponent(id)}/selection`),
+  invite: (projectId: string, illustratorId: string) => send<Candidate>("POST", `/projects/${encodeURIComponent(projectId)}/invitations`, { illustratorId }),
+  acceptInvitation: (id: string) => send<{ id: string; status: CandidacyStatus }>("POST", `/invitations/${encodeURIComponent(id)}/acceptance`),
+  declineInvitation: (id: string) => send<{ id: string; status: CandidacyStatus }>("POST", `/invitations/${encodeURIComponent(id)}/decline`),
+  revokeInvitation: (id: string) => send<{ id: string; status: CandidacyStatus }>("DELETE", `/invitations/${encodeURIComponent(id)}`),
   withdraw: (id: string) => send<{ id: string; status: CandidacyStatus }>("POST", `/candidacies/${encodeURIComponent(id)}/withdrawal`),
   reference: (kind: "styles" | "genres" | "age-groups") => get<{ items: ReferenceItem[] }>(`/reference/${kind}`),
 
