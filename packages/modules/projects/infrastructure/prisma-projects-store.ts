@@ -1,4 +1,4 @@
-import type { Prisma, PrismaClient } from "@ibm/db";
+import type { Prisma, PrismaClient, Tx } from "@ibm/db";
 import { writeOutbox } from "@ibm/platform";
 import type { Currency } from "@ibm/shared";
 import type { DiscoveryQuery, ProjectEvent, ProjectRecord, ProjectsStore } from "../application/ports.js";
@@ -59,6 +59,27 @@ function columns(p: ProjectRecord) {
   };
 }
 
+/**
+ * Locks a project row for the rest of the caller's transaction (SELECT ... FOR UPDATE) and reads it.
+ * For use cases in other modules that must change a project atomically with their own rows,
+ * such as selecting an illustrator (D-80, ADR-017). Exported through the Projects facade.
+ */
+export async function lockProjectRow(tx: Tx, id: string): Promise<ProjectRecord | null> {
+  await tx.$queryRaw`SELECT id FROM projects WHERE id = ${id}::uuid FOR UPDATE`;
+  const r = await tx.project.findUnique({ where: { id }, select });
+  return r ? toRecord(r) : null;
+}
+
+/** Writes a project inside the caller's transaction if its version is still `expectedVersion`. */
+export async function saveProjectRow(tx: Tx, p: ProjectRecord, expectedVersion: number, events: ProjectEvent[]): Promise<boolean> {
+  const r = await tx.project.updateMany({ where: { id: p.id, version: expectedVersion }, data: columns(p) });
+  if (r.count !== 1) return false;
+  await tx.projectStyle.deleteMany({ where: { projectId: p.id, styleId: { notIn: p.styleIds } } });
+  await tx.projectStyle.createMany({ data: p.styleIds.map((styleId) => ({ projectId: p.id, styleId })), skipDuplicates: true });
+  if (events.length) await writeOutbox(tx, events.map((e) => ({ ...e, aggregateType: "project" })));
+  return true;
+}
+
 export class PrismaProjectsStore implements ProjectsStore {
   constructor(private readonly db: PrismaClient) {}
 
@@ -100,13 +121,6 @@ export class PrismaProjectsStore implements ProjectsStore {
   }
 
   async update(p: ProjectRecord, expectedVersion: number, events: ProjectEvent[]): Promise<boolean> {
-    return this.db.$transaction(async (tx) => {
-      const r = await tx.project.updateMany({ where: { id: p.id, version: expectedVersion }, data: columns(p) });
-      if (r.count !== 1) return false;
-      await tx.projectStyle.deleteMany({ where: { projectId: p.id, styleId: { notIn: p.styleIds } } });
-      await tx.projectStyle.createMany({ data: p.styleIds.map((styleId) => ({ projectId: p.id, styleId })), skipDuplicates: true });
-      if (events.length) await writeOutbox(tx, events.map((e) => ({ ...e, aggregateType: "project" })));
-      return true;
-    });
+    return this.db.$transaction((tx) => saveProjectRow(tx, p, expectedVersion, events));
   }
 }
