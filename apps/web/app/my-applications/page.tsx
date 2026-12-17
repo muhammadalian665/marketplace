@@ -13,7 +13,7 @@ import { useMe } from "@/lib/use-me";
 import { describeError, FormMessage } from "@/components/form";
 import { CANDIDACY_STATUS } from "@/lib/project-labels";
 
-/** FR-CAND-11: an illustrator's applications and invitations, with withdraw (FR-CAND-09). */
+/** FR-CAND-11: an illustrator's applications, with withdraw (FR-CAND-09) and stepping back from a selection (FR-CAND-10). */
 export default function MyApplicationsPage() {
   const { me } = useMe();
   const [items, setItems] = useState<MyCandidacy[] | null>(null);
@@ -28,6 +28,17 @@ export default function MyApplicationsPage() {
     setError(null);
     try {
       await api.withdraw(c.id);
+      await load();
+    } catch (err) {
+      setError(describeError(err).message);
+    }
+  }
+
+  async function stepBack(c: MyCandidacy) {
+    if (!window.confirm(`Step back from “${c.projectTitle}”? The author will be told, and the project opens to other illustrators again.`)) return;
+    setError(null);
+    try {
+      await api.cancelSelection(c.id);
       await load();
     } catch (err) {
       setError(describeError(err).message);
@@ -75,6 +86,8 @@ export default function MyApplicationsPage() {
                   endContent={
                     c.status === "CONSIDERING" ? (
                       <Button label={`Withdraw from ${c.projectTitle}`} size="sm" variant="ghost" onClick={() => withdraw(c)}>Withdraw</Button>
+                    ) : c.status === "SELECTED" ? (
+                      <Button label={`Step back from ${c.projectTitle}`} size="sm" variant="ghost" onClick={() => stepBack(c)}>Step back</Button>
                     ) : undefined
                   }
                 />

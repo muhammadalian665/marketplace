@@ -12,8 +12,8 @@ import { api, type Candidate } from "@/lib/api";
 import { describeError, FormMessage } from "@/components/form";
 import { CANDIDACY_STATUS } from "@/lib/project-labels";
 
-/** The author's applicants for one project, with decline (FR-CAND-08). Selection comes next. */
-export function Applicants({ projectId }: { projectId: string }) {
+/** The author's applicants for one project: choose one (UC-07), cancel the choice (UC-08), or decline (FR-CAND-08). */
+export function Applicants({ projectId, onProjectChanged }: { projectId: string; onProjectChanged?: () => void }) {
   const [items, setItems] = useState<Candidate[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const load = useCallback(() => api.candidates(projectId).then((r) => setItems(r.items), (e) => setError(describeError(e).message)), [projectId]);
@@ -30,9 +30,36 @@ export function Applicants({ projectId }: { projectId: string }) {
     }
   }
 
-  if (error) return <FormMessage error={error} />;
+  async function choose(c: Candidate) {
+    const others = (items ?? []).filter((x) => x.id !== c.id && x.status === "CONSIDERING").length;
+    const note = others ? ` The other ${others} applicant${others === 1 ? "" : "s"} will be told the project has its illustrator.` : "";
+    if (!window.confirm(`Choose ${c.illustratorName} to illustrate this book?${note} You can cancel the choice later.`)) return;
+    setError(null);
+    try {
+      await api.selectCandidate(c.id);
+      await load();
+      onProjectChanged?.();
+    } catch (err) {
+      setError(describeError(err).message);
+    }
+  }
+
+  async function cancelChoice(c: Candidate) {
+    if (!window.confirm(`Cancel choosing ${c.illustratorName}? The project opens again and earlier applicants return to consideration.`)) return;
+    setError(null);
+    try {
+      await api.cancelSelection(c.id);
+      await load();
+      onProjectChanged?.();
+    } catch (err) {
+      setError(describeError(err).message);
+    }
+  }
+
+  if (error && !items) return <FormMessage error={error} />;
   if (!items) return <Text role="status">Loading applicants…</Text>;
   const active = items.filter((c) => c.status === "CONSIDERING").length;
+  const chosen = items.find((c) => c.status === "SELECTED");
 
   return (
     <VStack gap={3}>
@@ -40,6 +67,20 @@ export function Applicants({ projectId }: { projectId: string }) {
         <Heading level={2}>Applicants</Heading>
         <Token label={`${active} under consideration`} size="sm" color="blue" />
       </HStack>
+      <FormMessage error={error} />
+      {chosen && (
+        <Card variant="green" padding={6}>
+          <HStack gap={4} vAlign="center" wrap="wrap">
+            <StackItem size="fill">
+              <VStack gap={1}>
+                <Heading level={3}>You chose {chosen.illustratorName}</Heading>
+                <Text>The other applicants were told the project has its illustrator. Agree the details together.</Text>
+              </VStack>
+            </StackItem>
+            <Button label="Cancel selection" variant="ghost" onClick={() => cancelChoice(chosen)} />
+          </HStack>
+        </Card>
+      )}
       {items.length === 0 ? (
         <Card variant="blue" padding={6}>
           <Text>No applications yet. Approved illustrators who find your project can apply; you will see them here.</Text>
@@ -61,9 +102,10 @@ export function Applicants({ projectId }: { projectId: string }) {
                   description={<Text type="supporting">{c.message ?? "No message."}</Text>}
                   endContent={
                     c.status === "CONSIDERING" ? (
-                      <StackItem>
+                      <HStack gap={2}>
+                        <Button label={`Choose ${c.illustratorName}`} size="sm" variant="primary" isDisabled={!!chosen} onClick={() => choose(c)}>Choose</Button>
                         <Button label={`Decline ${c.illustratorName}`} size="sm" variant="ghost" onClick={() => decline(c)}>Decline</Button>
-                      </StackItem>
+                      </HStack>
                     ) : undefined
                   }
                 />

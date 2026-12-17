@@ -289,6 +289,8 @@ export const api = {
   candidates: (projectId: string) => get<{ items: Candidate[] }>(`/projects/${encodeURIComponent(projectId)}/candidacies`),
   myCandidacies: (status?: CandidacyStatus) => get<{ items: MyCandidacy[] }>(`/me/candidacies${status ? `?status=${status}` : ""}`),
   declineCandidate: (id: string) => send<{ id: string; status: CandidacyStatus }>("POST", `/candidacies/${encodeURIComponent(id)}/rejection`),
+  selectCandidate: (id: string) => send<{ candidacyId: string; projectId: string; projectStatus: ProjectStatus; reopened: string[] }>("POST", `/candidacies/${encodeURIComponent(id)}/selection`),
+  cancelSelection: (id: string) => send<{ candidacyId: string; projectId: string; projectStatus: ProjectStatus; reopened: string[] }>("DELETE", `/candidacies/${encodeURIComponent(id)}/selection`),
   withdraw: (id: string) => send<{ id: string; status: CandidacyStatus }>("POST", `/candidacies/${encodeURIComponent(id)}/withdrawal`),
   reference: (kind: "styles" | "genres" | "age-groups") => get<{ items: ReferenceItem[] }>(`/reference/${kind}`),
 

@@ -194,7 +194,7 @@ function ProjectView() {
           <FormMessage error={formError} />
           <Overview p={{ ...p, access: "owner", authorName: "" }} names={names} />
           <Divider />
-          <Applicants projectId={p.id} />
+          <Applicants projectId={p.id} onProjectChanged={() => void api.project(id).then((r) => setP(r))} />
         </>
       )}
     </VStack>
