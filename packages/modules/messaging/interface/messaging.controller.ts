@@ -1,12 +1,18 @@
-import { Body, Controller, Get, Headers, HttpCode, Inject, Param, ParseUUIDPipe, Post, Put, Query, UseGuards } from "@nestjs/common";
+import { Body, Controller, Get, Headers, Res, HttpCode, Inject, Param, ParseUUIDPipe, Post, Put, Query, UseGuards } from "@nestjs/common";
 import { z } from "zod";
 import { parseInput, RATE_LIMITER, RATE_LIMITS, type RateLimiter } from "@ibm/platform";
 import { ValidationError } from "@ibm/shared";
 import { CurrentPrincipal, SessionGuard, type Principal } from "../../identity/index.js";
 import { Conversations, type ConversationListItem } from "../application/conversations.js";
+import type { ServerResponse } from "node:http";
 import type { MessageRecord } from "../application/ports.js";
+import type { ConversationStream, StreamEvent } from "../infrastructure/conversation-stream.js";
 
 export const CONVERSATIONS = Symbol.for("ibm.messaging.Conversations");
+export const CONVERSATION_STREAM = Symbol.for("ibm.messaging.ConversationStream");
+
+const HEARTBEAT_MS = 25_000;
+const sse = (e: StreamEvent) => `id: ${e.id}\nevent: ${e.type}\ndata: ${JSON.stringify(messageJson(e.data))}\n\n`;
 
 const listQuery = z.object({ limit: z.coerce.number().int().min(1).max(50).default(20), cursor: z.string().max(200).optional() }).strict();
 const messagesQuery = z.object({ limit: z.coerce.number().int().min(1).max(50).default(30), before: z.string().uuid().optional() }).strict();
@@ -28,7 +34,36 @@ export class MessagingController {
   constructor(
     @Inject(CONVERSATIONS) private readonly conversations: Conversations,
     @Inject(RATE_LIMITER) private readonly limiter: RateLimiter,
+    @Inject(CONVERSATION_STREAM) private readonly stream: ConversationStream,
   ) {}
+
+  /** Server-sent events: new messages in the caller's conversations; replays after Last-Event-ID (SDD 7.2, FR-MSG-03). */
+  @Get("stream")
+  async events(
+    @CurrentPrincipal() p: Principal,
+    @Headers("last-event-id") lastEventId: string | undefined,
+    @Res() reply: { raw: ServerResponse; hijack(): void },
+  ): Promise<void> {
+    reply.hijack();
+    const res = reply.raw;
+    res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store", "x-accel-buffering": "no", connection: "keep-alive" });
+    res.write("retry: 3000\n\n");
+    const seen = new Set<string>();
+    const write = (e: StreamEvent) => {
+      if (seen.has(e.id)) return;
+      seen.add(e.id);
+      res.write(sse(e));
+    };
+    const unsubscribe = this.stream.subscribe(p.userId, write);
+    const heartbeat = setInterval(() => res.write(": keep-alive\n\n"), HEARTBEAT_MS);
+    res.on("close", () => {
+      clearInterval(heartbeat);
+      unsubscribe();
+    });
+    if (lastEventId && idempotencyKey.safeParse(lastEventId).success) {
+      for (const e of await this.stream.replay(p.userId, lastEventId)) write(e);
+    }
+  }
 
   @Get("conversations")
   async list(@CurrentPrincipal() p: Principal, @Query() query: unknown) {

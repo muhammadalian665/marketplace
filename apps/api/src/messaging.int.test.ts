@@ -130,4 +130,46 @@ run("messaging: conversations, messages, follow-up rule, read positions (FR-MSG-
     expect((await app.inject({ method: "GET", url: `/api/v1/conversations/${c.id}/messages`, headers: { cookie: stranger.cookie } })).statusCode).toBe(404);
     expect((await send(stranger.cookie, c.id, "hi")).statusCode).toBe(404);
   });
+  it("pushes new messages to the other participant without a refresh and replays after Last-Event-ID (AC-FR-MSG-03-01)", async () => {
+    const projectId = await project();
+    const ill = await illustrator();
+    await app.inject({ method: "POST", url: `/api/v1/projects/${projectId}/applications`, headers: { origin, cookie: ill.cookie }, payload: {} });
+    const c = await conversationFor(ill.cookie, projectId);
+    await app.listen(0, "127.0.0.1");
+    const base = await app.getUrl();
+
+    async function nextEvents(lastEventId: string | null, count: number, act: () => Promise<unknown>): Promise<{ id: string; body: string }[]> {
+      const ctrl = new AbortController();
+      const res = await fetch(`${base}/api/v1/stream`, { headers: { cookie: author.cookie, ...(lastEventId ? { "last-event-id": lastEventId } : {}) }, signal: ctrl.signal });
+      expect(res.headers.get("content-type")).toMatch(/text\/event-stream/);
+      const reader = res.body!.getReader();
+      const events: { id: string; body: string }[] = [];
+      let buffer = "";
+      await act();
+      const deadline = Date.now() + 5000;
+      while (events.length < count && Date.now() < deadline) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += new TextDecoder().decode(value);
+        let i: number;
+        while ((i = buffer.indexOf("\n\n")) >= 0) {
+          const chunk = buffer.slice(0, i);
+          buffer = buffer.slice(i + 2);
+          const id = /^id: (.+)$/m.exec(chunk)?.[1];
+          const data = /^data: (.+)$/m.exec(chunk)?.[1];
+          if (id && data) events.push({ id, body: JSON.parse(data).body });
+        }
+      }
+      ctrl.abort();
+      return events;
+    }
+
+    const live = await nextEvents(null, 1, () => send(ill.cookie, c.id, "Live hello"));
+    expect(live.map((e) => e.body)).toEqual(["Live hello"]);
+
+    await send(ill.cookie, c.id, "Missed one");
+    await send(ill.cookie, c.id, "Missed two");
+    const replayed = await nextEvents(live[0]!.id, 2, async () => undefined);
+    expect(replayed.map((e) => e.body)).toEqual(["Missed one", "Missed two"]);
+  });
 });
