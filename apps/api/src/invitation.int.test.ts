@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
+import { systemClock } from "@ibm/shared";
+import { ExpireInvitations, PrismaCandidacyStore } from "@ibm/modules/candidacy";
 import { createApp } from "./app.js";
 import { testConfig, testDb } from "./testing.js";
 import { signedInUser } from "./testing-auth.js";
@@ -104,7 +106,7 @@ run("invitations: invite, accept, decline, revoke, re-invite (FR-CAND-02 to 06)"
     expect((await invite(author.cookie, projectId, c.userId)).statusCode).toBe(409);
   });
 
-  it("re-invites only after the last invitation expired, and refuses answers after expiry (D-16, D-60)", async () => {
+  it("the expiry job closes due invitations; re-invites only after expiry; answers after expiry are refused (D-16, D-60, UC-15)", async () => {
     const projectId = await project();
     const ill = await illustrator();
     const first = (await invite(author.cookie, projectId, ill.userId)).json();
@@ -112,9 +114,16 @@ run("invitations: invite, accept, decline, revoke, re-invite (FR-CAND-02 to 06)"
     await db.invitation.update({ where: { id: first.pendingInvitation.id }, data: { expiresAt: new Date(Date.now() - 60_000) } });
     expect((await answer(ill.cookie, first.pendingInvitation.id, "acceptance")).statusCode).toBe(409);
 
-    // What the expiry job will do (UC-15): mark it expired and close the candidacy.
-    await db.invitation.update({ where: { id: first.pendingInvitation.id }, data: { status: "EXPIRED_BY_SYSTEM" } });
-    await db.candidacy.update({ where: { id: first.id }, data: { status: "CLOSED_WITHOUT_RESPONSE", version: { increment: 1 } } });
+    // The expiry job (UC-15, FR-CAND-05) closes it; running it again changes nothing.
+    const job = new ExpireInvitations(new PrismaCandidacyStore(db), systemClock);
+    expect(await job.run()).toBeGreaterThanOrEqual(1);
+    expect(await db.invitation.findUniqueOrThrow({ where: { id: first.pendingInvitation.id } })).toMatchObject({ status: "EXPIRED_BY_SYSTEM" });
+    expect(await db.candidacy.findUniqueOrThrow({ where: { id: first.id } })).toMatchObject({ status: "CLOSED_WITHOUT_RESPONSE" });
+    expect(await db.candidacyTransition.findFirst({ where: { candidacyId: first.id, event: "INVITATION_EXPIRED" } })).toMatchObject({ actor: "SYSTEM", actorUserId: null });
+    expect(await db.outboxEvent.count({ where: { aggregateId: first.id, type: "InvitationExpired" } })).toBe(1);
+    const version = (await db.candidacy.findUniqueOrThrow({ where: { id: first.id } })).version;
+    await job.run();
+    expect((await db.candidacy.findUniqueOrThrow({ where: { id: first.id } })).version).toBe(version);
 
     const again = await invite(author.cookie, projectId, ill.userId);
     expect(again.statusCode).toBe(201);

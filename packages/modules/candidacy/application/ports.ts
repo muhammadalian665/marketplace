@@ -26,6 +26,8 @@ export interface CandidacyStore {
    */
   insertApplication(state: CandidacyState, message: string | null, transitions: CandidacyTransition[], actorUserId: string, events: CandidacyEvent[]): Promise<boolean>;
   findByInvitation(invitationId: string): Promise<CandidacyRecord | null>;
+  /** Candidacies awaiting a response whose pending invitation expired by `now`, oldest first. */
+  listWithDueInvitations(now: Date, limit: number): Promise<CandidacyRecord[]>;
   /** Inserts a candidacy started by an invitation, with its invitation, transitions and events (D-59). */
   insertInvitation(state: CandidacyState, transitions: CandidacyTransition[], actorUserId: string, events: CandidacyEvent[]): Promise<boolean>;
   /** Saves the state if its stored version is still `expectedVersion`, with transitions and events. */
@@ -95,4 +97,5 @@ export const CandidacyEvents = {
   InvitationAccepted: "InvitationAccepted",
   InvitationDeclined: "InvitationDeclined",
   InvitationRevoked: "InvitationRevoked",
+  InvitationExpired: "InvitationExpired",
 } as const;

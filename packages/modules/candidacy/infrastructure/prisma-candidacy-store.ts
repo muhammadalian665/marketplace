@@ -112,6 +112,16 @@ export class PrismaCandidacyStore implements CandidacyStore {
     return r ? toCandidacyRecord(r) : null;
   }
 
+  async listWithDueInvitations(now: Date, limit: number): Promise<CandidacyRecord[]> {
+    const rows = await this.db.candidacy.findMany({
+      where: { status: "AWAITING_RESPONSE", invitations: { some: { status: "PENDING", expiresAt: { lte: now } } } },
+      select,
+      orderBy: { updatedAt: "asc" },
+      take: limit,
+    });
+    return rows.map(toCandidacyRecord);
+  }
+
   async insertInvitation(s: CandidacyState, transitions: CandidacyTransition[], actorUserId: string, events: CandidacyEvent[]): Promise<boolean> {
     try {
       await this.db.$transaction(async (tx) => {
