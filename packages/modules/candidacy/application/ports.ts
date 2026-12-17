@@ -25,6 +25,9 @@ export interface CandidacyStore {
    * transaction. Returns false when the (project, illustrator) pair already has one (D-59).
    */
   insertApplication(state: CandidacyState, message: string | null, transitions: CandidacyTransition[], actorUserId: string, events: CandidacyEvent[]): Promise<boolean>;
+  findByInvitation(invitationId: string): Promise<CandidacyRecord | null>;
+  /** Inserts a candidacy started by an invitation, with its invitation, transitions and events (D-59). */
+  insertInvitation(state: CandidacyState, transitions: CandidacyTransition[], actorUserId: string, events: CandidacyEvent[]): Promise<boolean>;
   /** Saves the state if its stored version is still `expectedVersion`, with transitions and events. */
   save(state: CandidacyState, expectedVersion: number, transitions: CandidacyTransition[], actorUserId: string, events: CandidacyEvent[]): Promise<boolean>;
 }
@@ -88,4 +91,8 @@ export const CandidacyEvents = {
   ClosedBySelection: "CandidacyClosedBySelection",
   SelectionCancelled: "SelectionCancelled",
   Reopened: "CandidacyReopened",
+  InvitationSent: "InvitationSent",
+  InvitationAccepted: "InvitationAccepted",
+  InvitationDeclined: "InvitationDeclined",
+  InvitationRevoked: "InvitationRevoked",
 } as const;

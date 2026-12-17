@@ -5,7 +5,7 @@ import { lockProjectRow, Project, saveProjectRow } from "../../projects/index.js
 import { Candidacy } from "../domain/candidacy.js";
 import type { SelectionState } from "../domain/selection.js";
 import type { SelectionContext, SelectionUnitOfWork } from "../application/ports.js";
-import { candidacySelect, toCandidacyRecord, writeCandidacyHistory } from "./prisma-candidacy-store.js";
+import { candidacySelect, saveInvitations, toCandidacyRecord, writeCandidacyHistory } from "./prisma-candidacy-store.js";
 
 /**
  * Selection and cancellation in one transaction with the project row locked (D-80, ADR-017).
@@ -56,9 +56,7 @@ export class PrismaSelectionUnitOfWork implements SelectionUnitOfWork {
               if (s.version === was) continue;
               const r = await tx.candidacy.updateMany({ where: { id: s.id, version: was }, data: { status: s.status, closedFromStatus: s.closedFromStatus, version: s.version } });
               if (r.count !== 1) throw new StaleVersionError();
-              for (const i of s.invitations) {
-                await tx.invitation.updateMany({ where: { id: i.id, candidacyId: s.id }, data: { status: i.status, respondedAt: i.respondedAt } });
-              }
+              await saveInvitations(tx, s);
               await writeCandidacyHistory(tx, s.id, c.pullTransitions(), actorUserId, []);
             }
             await tx.selection.upsert({

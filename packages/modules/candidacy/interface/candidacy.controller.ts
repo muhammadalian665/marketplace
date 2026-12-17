@@ -16,8 +16,11 @@ const STATUSES = [
 const applySchema = z.object({ message: z.string().max(5000).nullable().optional() }).strict();
 const mineQuery = z.object({ status: z.enum(STATUSES).optional() }).strict();
 
-const candidateJson = (c: CandidateView) => ({ ...c, createdAt: c.createdAt.toISOString() });
-const mineJson = (c: MyCandidacyView) => ({ ...c, createdAt: c.createdAt.toISOString() });
+const inviteSchema = z.object({ illustratorId: z.string().uuid() }).strict();
+
+const invitationJson = (i: { id: string; expiresAt: Date } | null) => (i ? { id: i.id, expiresAt: i.expiresAt.toISOString() } : null);
+const candidateJson = (c: CandidateView) => ({ ...c, createdAt: c.createdAt.toISOString(), pendingInvitation: invitationJson(c.pendingInvitation) });
+const mineJson = (c: MyCandidacyView) => ({ ...c, createdAt: c.createdAt.toISOString(), pendingInvitation: invitationJson(c.pendingInvitation) });
 
 /** Candidacy API (SDD 5.1): apply, list, decline and withdraw (FR-CAND-01, 08, 09, 11). */
 @Controller()
@@ -35,6 +38,36 @@ export class CandidacyController {
     const { message } = parseInput(applySchema, body ?? {});
     await this.limiter.enforce(`application:illustrator:${p.userId}`, RATE_LIMITS.application);
     return mineJson(await this.candidacies.apply(p, projectId, message ?? null));
+  }
+
+  /** FR-CAND-02: invite an approved illustrator; rate limited per author and per project. */
+  @Post("projects/:id/invitations")
+  @HttpCode(201)
+  async invite(@CurrentPrincipal() p: Principal, @Param("id", ParseUUIDPipe) projectId: string, @Body() body: unknown) {
+    const { illustratorId } = parseInput(inviteSchema, body);
+    await this.limiter.enforce(`invitation:author:${p.userId}`, RATE_LIMITS.invitationAuthor);
+    await this.limiter.enforce(`invitation:project:${projectId}`, RATE_LIMITS.invitationProject);
+    return candidateJson(await this.candidacies.invite(p, projectId, illustratorId));
+  }
+
+  /** FR-CAND-03: the invitee accepts or declines. */
+  @Post("invitations/:id/acceptance")
+  @HttpCode(200)
+  async accept(@CurrentPrincipal() p: Principal, @Param("id", ParseUUIDPipe) id: string) {
+    return { id, status: await this.candidacies.respond(p, id, "accept") };
+  }
+
+  @Post("invitations/:id/decline")
+  @HttpCode(200)
+  async decline(@CurrentPrincipal() p: Principal, @Param("id", ParseUUIDPipe) id: string) {
+    return { id, status: await this.candidacies.respond(p, id, "decline") };
+  }
+
+  /** FR-CAND-04: the author revokes a pending invitation. */
+  @Delete("invitations/:id")
+  @HttpCode(200)
+  async revoke(@CurrentPrincipal() p: Principal, @Param("id", ParseUUIDPipe) id: string) {
+    return { id, status: await this.candidacies.revoke(p, id) };
   }
 
   @Get("projects/:id/candidacies")

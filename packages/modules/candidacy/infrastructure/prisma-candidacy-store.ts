@@ -45,6 +45,17 @@ export async function writeCandidacyHistory(tx: Tx, candidacyId: string, transit
   if (events.length) await writeOutbox(tx, events.map((e) => ({ ...e, aggregateType: "candidacy" })));
 }
 
+/** Writes every invitation of the candidacy: new ones (a first invitation or a re-invite) and changed ones. */
+export async function saveInvitations(tx: Tx, s: CandidacyState): Promise<void> {
+  for (const i of s.invitations) {
+    await tx.invitation.upsert({
+      where: { id: i.id },
+      create: { id: i.id, candidacyId: s.id, status: i.status, sentAt: i.sentAt, expiresAt: i.expiresAt, respondedAt: i.respondedAt },
+      update: { status: i.status, respondedAt: i.respondedAt },
+    });
+  }
+}
+
 export class PrismaCandidacyStore implements CandidacyStore {
   constructor(private readonly db: PrismaClient) {}
 
@@ -90,11 +101,31 @@ export class PrismaCandidacyStore implements CandidacyStore {
         data: { status: s.status, closedFromStatus: s.closedFromStatus, version: s.version },
       });
       if (r.count !== 1) return false;
-      for (const i of s.invitations) {
-        await tx.invitation.updateMany({ where: { id: i.id, candidacyId: s.id }, data: { status: i.status, respondedAt: i.respondedAt } });
-      }
+      await saveInvitations(tx, s);
       await writeCandidacyHistory(tx, s.id, transitions, actorUserId, events);
       return true;
     });
+  }
+
+  async findByInvitation(invitationId: string): Promise<CandidacyRecord | null> {
+    const r = await this.db.candidacy.findFirst({ where: { invitations: { some: { id: invitationId } } }, select });
+    return r ? toCandidacyRecord(r) : null;
+  }
+
+  async insertInvitation(s: CandidacyState, transitions: CandidacyTransition[], actorUserId: string, events: CandidacyEvent[]): Promise<boolean> {
+    try {
+      await this.db.$transaction(async (tx) => {
+        await tx.candidacy.create({
+          data: { id: s.id, projectId: s.projectId, illustratorId: s.illustratorId, status: s.status, source: s.source, closedFromStatus: s.closedFromStatus, version: s.version },
+        });
+        await saveInvitations(tx, s);
+        await writeCandidacyHistory(tx, s.id, transitions, actorUserId, events);
+      });
+      return true;
+    } catch (e) {
+      // The unique (project, illustrator) pair already has a candidacy (D-59).
+      if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") return false;
+      throw e;
+    }
   }
 }
