@@ -1,10 +1,12 @@
-import { Body, Controller, Get, HttpCode, Inject, Param, ParseUUIDPipe, Post, Query, UseGuards } from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpCode, Inject, Param, ParseUUIDPipe, Post, Query, UseGuards } from "@nestjs/common";
 import { z } from "zod";
 import { parseInput, RATE_LIMITER, RATE_LIMITS, type RateLimiter } from "@ibm/platform";
 import { CurrentPrincipal, SessionGuard, type Principal } from "../../identity/index.js";
 import { Candidacies, type CandidateView, type MyCandidacyView } from "../application/candidacies.js";
+import { Selections } from "../application/selections.js";
 
 export const CANDIDACIES = Symbol.for("ibm.candidacy.Candidacies");
+export const SELECTIONS = Symbol.for("ibm.candidacy.Selections");
 
 const STATUSES = [
   "AWAITING_RESPONSE", "CONSIDERING", "SELECTED", "DECLINED_BY_ILLUSTRATOR", "REJECTED_BY_AUTHOR", "WITHDRAWN_BY_ILLUSTRATOR",
@@ -23,6 +25,7 @@ const mineJson = (c: MyCandidacyView) => ({ ...c, createdAt: c.createdAt.toISOSt
 export class CandidacyController {
   constructor(
     @Inject(CANDIDACIES) private readonly candidacies: Candidacies,
+    @Inject(SELECTIONS) private readonly selections: Selections,
     @Inject(RATE_LIMITER) private readonly limiter: RateLimiter,
   ) {}
 
@@ -43,6 +46,20 @@ export class CandidacyController {
   async mine(@CurrentPrincipal() p: Principal, @Query() query: unknown) {
     const { status } = parseInput(mineQuery, query);
     return { items: (await this.candidacies.listMine(p, status)).map(mineJson) };
+  }
+
+  /** UC-07: the author chooses this illustrator; every other active candidacy closes (FR-CAND-07). */
+  @Post("candidacies/:id/selection")
+  @HttpCode(200)
+  async select(@CurrentPrincipal() p: Principal, @Param("id", ParseUUIDPipe) id: string) {
+    return this.selections.select(p, id);
+  }
+
+  /** UC-08: the author cancels, or the selected illustrator steps back (FR-CAND-10). */
+  @Delete("candidacies/:id/selection")
+  @HttpCode(200)
+  async cancel(@CurrentPrincipal() p: Principal, @Param("id", ParseUUIDPipe) id: string) {
+    return this.selections.cancel(p, id);
   }
 
   @Post("candidacies/:id/rejection")

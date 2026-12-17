@@ -4,16 +4,17 @@ import { uuidv7 } from "@ibm/shared";
 import type { CandidacyState, CandidacyStatus, CandidacyTransition } from "../domain/candidacy.js";
 import type { CandidacyEvent, CandidacyRecord, CandidacyStore } from "../application/ports.js";
 
-const select = {
+export const candidacySelect = {
   id: true, projectId: true, illustratorId: true, status: true, source: true, closedFromStatus: true, version: true,
   createdAt: true, updatedAt: true,
   application: { select: { message: true } },
   invitations: { select: { id: true, status: true, sentAt: true, expiresAt: true, respondedAt: true }, orderBy: { sentAt: "asc" } },
 } satisfies Prisma.CandidacySelect;
+const select = candidacySelect;
 
 type Row = Prisma.CandidacyGetPayload<{ select: typeof select }>;
 
-function toRecord(r: Row): CandidacyRecord {
+export function toCandidacyRecord(r: Row): CandidacyRecord {
   return {
     state: {
       id: r.id,
@@ -31,7 +32,7 @@ function toRecord(r: Row): CandidacyRecord {
   };
 }
 
-async function writeHistory(tx: Tx, candidacyId: string, transitions: CandidacyTransition[], actorUserId: string, events: CandidacyEvent[]): Promise<void> {
+export async function writeCandidacyHistory(tx: Tx, candidacyId: string, transitions: CandidacyTransition[], actorUserId: string, events: CandidacyEvent[]): Promise<void> {
   for (const t of transitions) {
     await tx.candidacyTransition.create({
       data: {
@@ -49,20 +50,20 @@ export class PrismaCandidacyStore implements CandidacyStore {
 
   async get(id: string): Promise<CandidacyRecord | null> {
     const r = await this.db.candidacy.findUnique({ where: { id }, select });
-    return r ? toRecord(r) : null;
+    return r ? toCandidacyRecord(r) : null;
   }
 
   async findForPair(projectId: string, illustratorId: string): Promise<CandidacyRecord | null> {
     const r = await this.db.candidacy.findUnique({ where: { projectId_illustratorId: { projectId, illustratorId } }, select });
-    return r ? toRecord(r) : null;
+    return r ? toCandidacyRecord(r) : null;
   }
 
   async listByProject(projectId: string): Promise<CandidacyRecord[]> {
-    return (await this.db.candidacy.findMany({ where: { projectId }, select, orderBy: { createdAt: "desc" } })).map(toRecord);
+    return (await this.db.candidacy.findMany({ where: { projectId }, select, orderBy: { createdAt: "desc" } })).map(toCandidacyRecord);
   }
 
   async listByIllustrator(illustratorId: string, status?: CandidacyStatus): Promise<CandidacyRecord[]> {
-    return (await this.db.candidacy.findMany({ where: { illustratorId, ...(status ? { status } : {}) }, select, orderBy: { updatedAt: "desc" } })).map(toRecord);
+    return (await this.db.candidacy.findMany({ where: { illustratorId, ...(status ? { status } : {}) }, select, orderBy: { updatedAt: "desc" } })).map(toCandidacyRecord);
   }
 
   async insertApplication(s: CandidacyState, message: string | null, transitions: CandidacyTransition[], actorUserId: string, events: CandidacyEvent[]): Promise<boolean> {
@@ -72,7 +73,7 @@ export class PrismaCandidacyStore implements CandidacyStore {
           data: { id: s.id, projectId: s.projectId, illustratorId: s.illustratorId, status: s.status, source: s.source, closedFromStatus: s.closedFromStatus, version: s.version },
         });
         await tx.application.create({ data: { id: uuidv7(), candidacyId: s.id, message } });
-        await writeHistory(tx, s.id, transitions, actorUserId, events);
+        await writeCandidacyHistory(tx, s.id, transitions, actorUserId, events);
       });
       return true;
     } catch (e) {
@@ -92,7 +93,7 @@ export class PrismaCandidacyStore implements CandidacyStore {
       for (const i of s.invitations) {
         await tx.invitation.updateMany({ where: { id: i.id, candidacyId: s.id }, data: { status: i.status, respondedAt: i.respondedAt } });
       }
-      await writeHistory(tx, s.id, transitions, actorUserId, events);
+      await writeCandidacyHistory(tx, s.id, transitions, actorUserId, events);
       return true;
     });
   }

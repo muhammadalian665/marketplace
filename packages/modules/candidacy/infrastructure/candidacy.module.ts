@@ -6,8 +6,10 @@ import { IdentityModule, PrismaIdentityStore, PublicAccounts } from "../../ident
 import { ILLUSTRATOR_PROFILES, IllustratorProfiles, ProfilesModule } from "../../profiles/index.js";
 import { PROJECT_LOOKUP, ProjectLookup, ProjectsModule } from "../../projects/index.js";
 import { Candidacies } from "../application/candidacies.js";
-import { CANDIDACIES, CandidacyController } from "../interface/candidacy.controller.js";
+import { Selections } from "../application/selections.js";
+import { CANDIDACIES, CandidacyController, SELECTIONS } from "../interface/candidacy.controller.js";
 import { PrismaCandidacyStore } from "./prisma-candidacy-store.js";
+import { PrismaSelectionUnitOfWork } from "./prisma-selection-uow.js";
 
 @Module({
   imports: [IdentityModule, ProfilesModule, ProjectsModule],
@@ -25,7 +27,12 @@ import { PrismaCandidacyStore } from "./prisma-candidacy-store.js";
           clock,
         ),
     },
+    {
+      provide: SELECTIONS,
+      inject: [PRISMA, CLOCK],
+      useFactory: (db: PrismaClient, clock: Clock) => new Selections(new PrismaCandidacyStore(db), new PrismaSelectionUnitOfWork(db), clock),
+    },
   ],
-  exports: [CANDIDACIES],
+  exports: [CANDIDACIES, SELECTIONS],
 })
 export class CandidacyModule {}

@@ -1,4 +1,5 @@
-import type { CandidacyState, CandidacyStatus, CandidacyTransition } from "../domain/candidacy.js";
+import type { Candidacy, CandidacyState, CandidacyStatus, CandidacyTransition } from "../domain/candidacy.js";
+import type { ProjectForSelection, SelectionState } from "../domain/selection.js";
 
 /** A candidacy as stored, with the application message when it started as one. */
 export interface CandidacyRecord {
@@ -51,8 +52,40 @@ export interface DisplayNames {
   get(userId: string): Promise<{ displayName: string; status: string } | null>;
 }
 
+/** A project as selection sees it: the aggregate's transitions plus who owns it. */
+export interface ProjectHandle extends ProjectForSelection {
+  readonly authorId: string;
+  readonly title: string;
+}
+
+/** Everything one selection or cancellation reads and changes, under the project row lock. */
+export interface SelectionContext {
+  project: ProjectHandle;
+  /** Every candidacy of the project, as aggregates. */
+  candidacies: Candidacy[];
+  /** The project's active (not cancelled) selection, if any. */
+  activeSelection: SelectionState | null;
+  /**
+   * Writes the project and every changed candidacy (with transitions), the new or updated
+   * selection, and the events, in the same transaction. Throws on a stale version.
+   */
+  commit(change: { selection: SelectionState; actorUserId: string; events: CandidacyEvent[] }): Promise<void>;
+}
+
+/**
+ * Runs `fn` in one transaction with the project row locked (D-80, ADR-017), so two selections
+ * of the same project are serialised. Resolves to null when the project does not exist.
+ */
+export interface SelectionUnitOfWork {
+  run<T>(projectId: string, fn: (ctx: SelectionContext) => Promise<T>): Promise<T | null>;
+}
+
 export const CandidacyEvents = {
   ApplicationSubmitted: "ApplicationSubmitted",
   Rejected: "CandidacyRejected",
   Withdrawn: "CandidacyWithdrawn",
+  IllustratorSelected: "IllustratorSelected",
+  ClosedBySelection: "CandidacyClosedBySelection",
+  SelectionCancelled: "SelectionCancelled",
+  Reopened: "CandidacyReopened",
 } as const;
