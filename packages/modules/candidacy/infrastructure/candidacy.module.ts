@@ -1,0 +1,31 @@
+import { Module } from "@nestjs/common";
+import type { PrismaClient } from "@ibm/db";
+import { CLOCK, PRISMA } from "@ibm/platform";
+import type { Clock } from "@ibm/shared";
+import { IdentityModule, PrismaIdentityStore, PublicAccounts } from "../../identity/index.js";
+import { ILLUSTRATOR_PROFILES, IllustratorProfiles, ProfilesModule } from "../../profiles/index.js";
+import { PROJECT_LOOKUP, ProjectLookup, ProjectsModule } from "../../projects/index.js";
+import { Candidacies } from "../application/candidacies.js";
+import { CANDIDACIES, CandidacyController } from "../interface/candidacy.controller.js";
+import { PrismaCandidacyStore } from "./prisma-candidacy-store.js";
+
+@Module({
+  imports: [IdentityModule, ProfilesModule, ProjectsModule],
+  controllers: [CandidacyController],
+  providers: [
+    {
+      provide: CANDIDACIES,
+      inject: [PRISMA, PROJECT_LOOKUP, ILLUSTRATOR_PROFILES, CLOCK],
+      useFactory: (db: PrismaClient, projects: ProjectLookup, illustrators: IllustratorProfiles, clock: Clock) =>
+        new Candidacies(
+          new PrismaCandidacyStore(db),
+          projects,
+          { isApproved: async (userId) => (await illustrators.get(userId)).reviewStatus === "APPROVED" },
+          new PublicAccounts(new PrismaIdentityStore(db)),
+          clock,
+        ),
+    },
+  ],
+  exports: [CANDIDACIES],
+})
+export class CandidacyModule {}
