@@ -19,6 +19,17 @@ export function Applicants({ projectId, onProjectChanged }: { projectId: string;
   const load = useCallback(() => api.candidates(projectId).then((r) => setItems(r.items), (e) => setError(describeError(e).message)), [projectId]);
   useEffect(() => void load(), [load]);
 
+  async function revoke(c: Candidate) {
+    if (!c.pendingInvitation || !window.confirm(`Withdraw your invitation to ${c.illustratorName}?`)) return;
+    setError(null);
+    try {
+      await api.revokeInvitation(c.pendingInvitation.id);
+      await load();
+    } catch (err) {
+      setError(describeError(err).message);
+    }
+  }
+
   async function decline(c: Candidate) {
     if (!window.confirm(`Decline ${c.illustratorName}? They will be told they were not selected, and this cannot be undone.`)) return;
     setError(null);
@@ -64,7 +75,7 @@ export function Applicants({ projectId, onProjectChanged }: { projectId: string;
   return (
     <VStack gap={3}>
       <HStack gap={2} vAlign="center">
-        <Heading level={2}>Applicants</Heading>
+        <Heading level={2}>Applicants and invitations</Heading>
         <Token label={`${active} under consideration`} size="sm" color="blue" />
       </HStack>
       <FormMessage error={error} />
@@ -99,13 +110,21 @@ export function Applicants({ projectId, onProjectChanged }: { projectId: string;
                       <Token label={s.label} size="sm" color={s.color} />
                     </HStack>
                   }
-                  description={<Text type="supporting">{c.message ?? "No message."}</Text>}
+                  description={
+                    <Text type="supporting">
+                      {c.pendingInvitation
+                        ? `Invited; answer due by ${new Date(c.pendingInvitation.expiresAt).toLocaleDateString("en-GB", { day: "numeric", month: "long" })}.`
+                        : c.message ?? (c.source === "INVITATION" ? "Joined from your invitation." : "No message.")}
+                    </Text>
+                  }
                   endContent={
                     c.status === "CONSIDERING" ? (
                       <HStack gap={2}>
                         <Button label={`Choose ${c.illustratorName}`} size="sm" variant="primary" isDisabled={!!chosen} onClick={() => choose(c)}>Choose</Button>
                         <Button label={`Decline ${c.illustratorName}`} size="sm" variant="ghost" onClick={() => decline(c)}>Decline</Button>
                       </HStack>
+                    ) : c.pendingInvitation ? (
+                      <Button label={`Revoke invitation to ${c.illustratorName}`} size="sm" variant="ghost" onClick={() => revoke(c)}>Revoke</Button>
                     ) : undefined
                   }
                 />

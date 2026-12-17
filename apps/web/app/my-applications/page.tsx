@@ -34,6 +34,18 @@ export default function MyApplicationsPage() {
     }
   }
 
+  async function answer(c: MyCandidacy, accept: boolean) {
+    if (!c.pendingInvitation) return;
+    if (!accept && !window.confirm(`Decline the invitation to “${c.projectTitle}”? This cannot be undone.`)) return;
+    setError(null);
+    try {
+      await (accept ? api.acceptInvitation(c.pendingInvitation.id) : api.declineInvitation(c.pendingInvitation.id));
+      await load();
+    } catch (err) {
+      setError(describeError(err).message);
+    }
+  }
+
   async function stepBack(c: MyCandidacy) {
     if (!window.confirm(`Step back from “${c.projectTitle}”? The author will be told, and the project opens to other illustrators again.`)) return;
     setError(null);
@@ -54,7 +66,7 @@ export default function MyApplicationsPage() {
         <StackItem size="fill">
           <VStack gap={1}>
             <Heading level={1}>My applications</Heading>
-            <Text color="secondary">Every project you applied to, and where it stands.</Text>
+            <Text color="secondary">Your invitations and applications, and where each one stands.</Text>
           </VStack>
         </StackItem>
         <Button label="Find projects" variant="primary" href="/projects" />
@@ -82,9 +94,18 @@ export default function MyApplicationsPage() {
                       <Token label={s.label} size="sm" color={s.color} />
                     </HStack>
                   }
-                  description={`Applied ${new Date(c.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}`}
+                  description={
+                    c.pendingInvitation
+                      ? `You are invited. Answer by ${new Date(c.pendingInvitation.expiresAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}.`
+                      : `${c.source === "INVITATION" ? "Invited" : "Applied"} ${new Date(c.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}`
+                  }
                   endContent={
-                    c.status === "CONSIDERING" ? (
+                    c.pendingInvitation ? (
+                      <HStack gap={2}>
+                        <Button label={`Accept invitation to ${c.projectTitle}`} size="sm" variant="primary" onClick={() => answer(c, true)}>Accept</Button>
+                        <Button label={`Decline invitation to ${c.projectTitle}`} size="sm" variant="ghost" onClick={() => answer(c, false)}>Decline</Button>
+                      </HStack>
+                    ) : c.status === "CONSIDERING" ? (
                       <Button label={`Withdraw from ${c.projectTitle}`} size="sm" variant="ghost" onClick={() => withdraw(c)}>Withdraw</Button>
                     ) : c.status === "SELECTED" ? (
                       <Button label={`Step back from ${c.projectTitle}`} size="sm" variant="ghost" onClick={() => stepBack(c)}>Step back</Button>

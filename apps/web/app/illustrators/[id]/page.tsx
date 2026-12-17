@@ -10,6 +10,7 @@ import { Heading, Text } from "@astryxdesign/core/Text";
 import { Token } from "@astryxdesign/core/Token";
 import { formatMoney, type PublicIllustrator } from "@/lib/api";
 import { serverGet } from "@/lib/server-api";
+import { InvitePanel } from "@/components/invite-panel";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -108,6 +109,8 @@ export default async function IllustratorPage({ params }: Props) {
             <Text type="supporting" color="secondary">Authors invite illustrators from a published project.</Text>
           </VStack>
         </Card>
+
+        <InvitePanel illustratorId={p.id} illustratorName={p.displayName} />
       </VStack>
     </Center>
   );
