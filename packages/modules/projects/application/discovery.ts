@@ -1,6 +1,6 @@
 import { NotFoundError, type Clock } from "@ibm/shared";
 import { Project, utcDate } from "../domain/project.js";
-import type { AuthorAccounts, IllustratorStanding, ProjectRecord, ProjectsStore } from "./ports.js";
+import type { AuthorAccounts, IllustratorStanding, ProjectParticipants, ProjectRecord, ProjectsStore } from "./ports.js";
 import type { ProjectActor } from "./projects.js";
 
 /** How much of a project a caller may see (FR-PROJ-04, D-12). */
@@ -36,8 +36,8 @@ export function decodeCursor(c: string | undefined): { publishedAt: Date; id: st
 
 /**
  * Project discovery (FR-PROJ-04). Anyone sees a teaser of public, open projects; approved
- * illustrators also see the full brief; owners see everything. Invitees of private projects
- * get access with the invitations slice.
+ * illustrators also see the full brief; owners see everything; illustrators taking part in a
+ * project (invited, considered or selected) see it even when it is private or matched.
  */
 export class ProjectDiscovery {
   constructor(
@@ -45,6 +45,7 @@ export class ProjectDiscovery {
     private readonly illustrators: IllustratorStanding,
     private readonly accounts: AuthorAccounts,
     private readonly clock: Clock,
+    private readonly participants?: ProjectParticipants,
   ) {}
 
   async list(filters: DiscoveryFilters, limit: number, cursor: string | undefined): Promise<{ items: ProjectView[]; nextCursor: string | null }> {
@@ -66,6 +67,11 @@ export class ProjectDiscovery {
     if (actor && p.authorId === actor.userId) {
       const me = await this.accounts.get(actor.userId);
       return { access: "owner", project: p, authorName: me?.displayName ?? "" };
+    }
+    // Invited, considered and selected illustrators keep the full brief, private or not (FR-PROJ-04).
+    if (actor?.role === "ILLUSTRATOR" && p.status !== "DRAFT" && (await this.participants?.isParticipant(p.id, actor.userId))) {
+      const author = await this.accounts.get(p.authorId);
+      if (author?.status === "ACTIVE") return { access: "full", project: p, authorName: author.displayName };
     }
     const discoverable = Project.restore({ ...p }).isDiscoverable(this.clock.now());
     const author = discoverable ? await this.activeAuthor(p.authorId) : null;

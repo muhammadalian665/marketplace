@@ -66,6 +66,15 @@ export interface IllustratorStanding {
   isApproved(userId: string): Promise<boolean>;
 }
 
+/**
+ * Whether an illustrator takes part in a project (invited, under consideration or selected), so
+ * they see its full brief even when it is private or matched (FR-PROJ-04). Provided by the
+ * Candidacy module; Projects does not depend on it.
+ */
+export interface ProjectParticipants {
+  isParticipant(projectId: string, illustratorId: string): Promise<boolean>;
+}
+
 /** Author display name and account status, from the Identity facade (never the email). */
 export interface AuthorAccounts {
   get(userId: string): Promise<{ displayName: string; status: string } | null>;
