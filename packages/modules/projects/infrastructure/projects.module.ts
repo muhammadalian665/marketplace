@@ -6,8 +6,11 @@ import { AdministrationModule, REFERENCE_DATA, type ReferenceData } from "../../
 import { IdentityModule, PrismaIdentityStore, PublicAccounts } from "../../identity/index.js";
 import { AUTHOR_PROFILES, AuthorProfiles, ILLUSTRATOR_PROFILES, IllustratorProfiles, ProfilesModule } from "../../profiles/index.js";
 import { ProjectDiscovery } from "../application/discovery.js";
+import { ProjectLookup } from "../application/project-lookup.js";
 import { Projects } from "../application/projects.js";
 import { PROJECT_DISCOVERY, PROJECTS, ProjectsController } from "../interface/projects.controller.js";
+
+export const PROJECT_LOOKUP = Symbol.for("ibm.projects.ProjectLookup");
 import { PrismaProjectsStore } from "./prisma-projects-store.js";
 
 @Module({
@@ -31,7 +34,8 @@ import { PrismaProjectsStore } from "./prisma-projects-store.js";
           clock,
         ),
     },
+    { provide: PROJECT_LOOKUP, inject: [PRISMA], useFactory: (db: PrismaClient) => new ProjectLookup(new PrismaProjectsStore(db)) },
   ],
-  exports: [PROJECTS, PROJECT_DISCOVERY],
+  exports: [PROJECTS, PROJECT_DISCOVERY, PROJECT_LOOKUP],
 })
 export class ProjectsModule {}
