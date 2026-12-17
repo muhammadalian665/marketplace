@@ -24,14 +24,12 @@ async function account(page: Page, role: "author" | "illustrator", name: string)
   return email;
 }
 
-test("an illustrator applies, the author sees the application and declines it (FR-CAND-01, 08, 11)", async ({ browser, baseURL }) => {
-  const authorPage = await browser.newPage({ baseURL });
-  await account(authorPage, "author", "E2E Author");
+async function publishedProject(authorPage: Page, baseURL: string): Promise<{ projectId: string; title: string }> {
   const [ageGroups, genres, styles] = await Promise.all(
     ["age-groups", "genres", "styles"].map(async (k) => (await (await authorPage.request.get(`/api/v1/reference/${k}`)).json()).items),
   );
   const title = `The Kite Thief ${Date.now()}`;
-  const headers = { origin: baseURL! };
+  const headers = { origin: baseURL };
   const created = await authorPage.request.post("/api/v1/projects", {
     headers,
     data: {
@@ -44,6 +42,13 @@ test("an illustrator applies, the author sees the application and declines it (F
   expect(created.status()).toBe(201);
   const projectId = (await created.json()).id;
   expect((await authorPage.request.post(`/api/v1/projects/${projectId}/publication`, { headers })).status()).toBe(200);
+  return { projectId, title };
+}
+
+test("an illustrator applies, the author sees the application and declines it (FR-CAND-01, 08, 11)", async ({ browser, baseURL }) => {
+  const authorPage = await browser.newPage({ baseURL });
+  await account(authorPage, "author", "E2E Author");
+  const { projectId, title } = await publishedProject(authorPage, baseURL!);
 
   const ill = await browser.newPage({ baseURL });
   const email = await account(ill, "illustrator", "E2E Inkwell");
@@ -68,6 +73,37 @@ test("an illustrator applies, the author sees the application and declines it (F
   await ill.reload();
   await expect(ill.getByText("Not selected")).toBeVisible();
   await expect(ill.getByRole("button", { name: /^Withdraw/ })).toHaveCount(0);
+  await authorPage.close();
+  await ill.close();
+});
+
+test("the author chooses an illustrator, who then steps back (UC-07, UC-08)", async ({ browser, baseURL }) => {
+  const authorPage = await browser.newPage({ baseURL });
+  await account(authorPage, "author", "E2E Chooser");
+  const { projectId, title } = await publishedProject(authorPage, baseURL!);
+
+  const ill = await browser.newPage({ baseURL });
+  const email = await account(ill, "illustrator", "E2E Brushwood");
+  await markIllustratorApproved(email);
+  const applied = await ill.request.post(`/api/v1/projects/${projectId}/applications`, { headers: { origin: baseURL! }, data: {} });
+  expect(applied.status()).toBe(201);
+
+  await authorPage.goto(`/projects/${projectId}`);
+  authorPage.once("dialog", (d) => void d.accept());
+  await authorPage.getByRole("button", { name: "Choose E2E Brushwood" }).click();
+  await expect(authorPage.getByRole("heading", { name: "You chose E2E Brushwood" })).toBeVisible();
+  await expect(authorPage.getByText("Illustrator chosen")).toBeVisible();
+
+  await ill.goto("/my-applications");
+  await expect(ill.getByRole("link", { name: title })).toBeVisible();
+  await expect(ill.getByText("Selected", { exact: true })).toBeVisible();
+  ill.once("dialog", (d) => void d.accept());
+  await ill.getByRole("button", { name: `Step back from ${title}` }).click();
+  await expect(ill.getByText("Selection cancelled")).toBeVisible();
+
+  await authorPage.reload();
+  await expect(authorPage.getByText("Open for illustrators")).toBeVisible();
+  await expect(authorPage.getByRole("heading", { name: /You chose/ })).toHaveCount(0);
   await authorPage.close();
   await ill.close();
 });
