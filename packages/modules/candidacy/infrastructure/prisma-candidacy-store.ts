@@ -4,6 +4,14 @@ import { uuidv7 } from "@ibm/shared";
 import type { CandidacyState, CandidacyStatus, CandidacyTransition } from "../domain/candidacy.js";
 import type { CandidacyEvent, CandidacyRecord, CandidacyStore } from "../application/ports.js";
 
+/** One conversation per (project, illustrator), opened with the candidacy in the same transaction (D-19, D-57, FR-MSG-01). */
+async function openConversation(tx: Tx, s: CandidacyState): Promise<void> {
+  const project = await tx.project.findUniqueOrThrow({ where: { id: s.projectId }, select: { authorId: true } });
+  await tx.conversation.create({
+    data: { id: uuidv7(), candidacyId: s.id, projectId: s.projectId, authorId: project.authorId, illustratorId: s.illustratorId },
+  });
+}
+
 export const candidacySelect = {
   id: true, projectId: true, illustratorId: true, status: true, source: true, closedFromStatus: true, version: true,
   createdAt: true, updatedAt: true,
@@ -84,6 +92,7 @@ export class PrismaCandidacyStore implements CandidacyStore {
           data: { id: s.id, projectId: s.projectId, illustratorId: s.illustratorId, status: s.status, source: s.source, closedFromStatus: s.closedFromStatus, version: s.version },
         });
         await tx.application.create({ data: { id: uuidv7(), candidacyId: s.id, message } });
+        await openConversation(tx, s);
         await writeCandidacyHistory(tx, s.id, transitions, actorUserId, events);
       });
       return true;
@@ -129,6 +138,7 @@ export class PrismaCandidacyStore implements CandidacyStore {
           data: { id: s.id, projectId: s.projectId, illustratorId: s.illustratorId, status: s.status, source: s.source, closedFromStatus: s.closedFromStatus, version: s.version },
         });
         await saveInvitations(tx, s);
+        await openConversation(tx, s);
         await writeCandidacyHistory(tx, s.id, transitions, actorUserId, events);
       });
       return true;
