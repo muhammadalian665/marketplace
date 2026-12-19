@@ -70,6 +70,13 @@ run("search: keywords, availability and price filters (FR-DISC-01, 02)", () => {
     expect(await projects(`q=${word}&budgetUpTo=100000&currency=GBP`)).toEqual([]);
     expect(await projects(`q=${word}&budgetUpTo=250000&currency=GBP`)).toEqual([projectId]);
     expect(await projects(`q=${word}&currency=USD`)).toEqual([]);
+    // With a fresh snapshot (0.8 GBP per USD) the £2,000 minimum is about $2,500 (SDD 11.4).
+    const today = new Date(`${new Date().toISOString().slice(0, 10)}T00:00:00Z`);
+    await db.fxRate.deleteMany({ where: { snapshotDate: today } });
+    await db.fxRate.createMany({ data: [{ snapshotDate: today, currency: "GBP", unitsPerUsd: 0.8, fetchedAt: new Date() }, { snapshotDate: today, currency: "USD", unitsPerUsd: 1, fetchedAt: new Date() }] });
+    expect(await projects(`q=${word}&currency=USD&budgetUpTo=260000`)).toEqual([projectId]);
+    expect(await projects(`q=${word}&currency=USD&budgetUpTo=240000`)).toEqual([]);
+    await db.fxRate.deleteMany({ where: { snapshotDate: today } });
 
     const ill = await illustrator();
     await db.illustratorProfile.update({ where: { userId: ill.userId }, data: { bio: `I paint ${word} birds`, availability: "LIMITED", priceMin32Minor: 150_000n, priceMax32Minor: 300_000n, priceCurrency: "GBP" } });

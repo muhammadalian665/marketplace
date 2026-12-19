@@ -78,6 +78,7 @@ const listQuery = z
     q: z.string().trim().min(1).max(100).optional(),
     budgetUpTo: z.coerce.number().int().min(0).optional(),
     currency: z.string().length(3).optional(),
+    seed: z.string().max(64).optional(),
   })
   .strict();
 
@@ -126,8 +127,8 @@ export class ProjectsController {
   @UseGuards(OptionalSessionGuard)
   async list(@Query() query: unknown) {
     const q = parseInput(listQuery, query);
-    const r = await this.discovery.list({ styleId: q.styleId, genreId: q.genreId, ageGroupId: q.ageGroupId, q: q.q, budgetMaxAtMost: q.budgetUpTo, currency: q.currency }, q.limit ?? DEFAULT_PAGE, q.cursor);
-    return { items: r.items.map(viewToJson), nextCursor: r.nextCursor };
+    const r = await this.discovery.list({ styleId: q.styleId, genreId: q.genreId, ageGroupId: q.ageGroupId, q: q.q, budgetMaxAtMost: q.budgetUpTo, currency: q.currency, seed: q.seed }, q.limit ?? DEFAULT_PAGE, q.cursor);
+    return { items: r.items.map(viewToJson), nextCursor: r.nextCursor, fx: r.fx };
   }
 
   @Post("projects")

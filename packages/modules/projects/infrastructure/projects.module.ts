@@ -1,6 +1,6 @@
 import { Module } from "@nestjs/common";
 import type { PrismaClient } from "@ibm/db";
-import { CLOCK, PRISMA } from "@ibm/platform";
+import { CLOCK, PRISMA, latestFxSnapshot } from "@ibm/platform";
 import type { Clock } from "@ibm/shared";
 import { AdministrationModule, REFERENCE_DATA, type ReferenceData } from "../../administration/index.js";
 import { IdentityModule, PrismaIdentityStore, PublicAccounts } from "../../identity/index.js";
@@ -36,6 +36,7 @@ import { PrismaProjectsStore } from "./prisma-projects-store.js";
           new PublicAccounts(new PrismaIdentityStore(db)),
           clock,
           participants,
+          () => latestFxSnapshot(db),
         ),
     },
     { provide: PROJECT_LOOKUP, inject: [PRISMA], useFactory: (db: PrismaClient) => new ProjectLookup(new PrismaProjectsStore(db)) },

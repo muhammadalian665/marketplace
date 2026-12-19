@@ -1,5 +1,6 @@
-import { NotFoundError, type Clock } from "@ibm/shared";
+import { convertMinor, NotFoundError, usableSnapshot, type Clock, type FxSnapshot } from "@ibm/shared";
 import { Project, utcDate } from "../domain/project.js";
+import { projectBandOrder, projectRelevance } from "../domain/project-ranking.js";
 import type { AuthorAccounts, IllustratorStanding, ProjectParticipants, ProjectRecord, ProjectsStore } from "./ports.js";
 import type { ProjectActor } from "./projects.js";
 
@@ -22,6 +23,12 @@ export interface DiscoveryFilters {
 }
 
 export const MAX_PAGE = 50;
+
+const encodeOffset = (n: number) => Buffer.from(`o:${n}`).toString("base64url");
+function decodeOffset(c: string | undefined): number {
+  const m = c ? /^o:(\d+)$/.exec(Buffer.from(c, "base64url").toString("utf8")) : null;
+  return m ? Number(m[1]) : 0;
+}
 export const DEFAULT_PAGE = 20;
 
 /** Opaque cursor over (publishedAt, id), newest first (SDD 5.1 pagination). */
@@ -49,19 +56,43 @@ export class ProjectDiscovery {
     private readonly accounts: AuthorAccounts,
     private readonly clock: Clock,
     private readonly participants?: ProjectParticipants,
+    private readonly fx: () => Promise<FxSnapshot | null> = async () => null,
   ) {}
 
-  async list(filters: DiscoveryFilters, limit: number, cursor: string | undefined): Promise<{ items: ProjectView[]; nextCursor: string | null }> {
+  async list(
+    filters: DiscoveryFilters & { seed?: string },
+    limit: number,
+    cursor: string | undefined,
+  ): Promise<{ items: ProjectView[]; nextCursor: string | null; fx: { date: string } | null }> {
     const size = Math.min(Math.max(1, limit), MAX_PAGE);
-    const rows = await this.store.listDiscoverable({ ...filters, today: utcDate(this.clock.now()), limit: size + 1, after: decodeCursor(cursor) });
-    const page = rows.slice(0, size);
+    const now = this.clock.now();
+    const today = utcDate(now);
+    const snapshot = usableSnapshot(await this.fx(), now);
+    const viewer = filters.currency;
+    // With fresh rates, budgets in any currency compare; without, only the viewer's currency does (SDD 11.4).
+    const rows = await this.store.listDiscoverable({ ...filters, budgetMaxAtMost: undefined, currency: viewer && !snapshot ? viewer : undefined, today, limit: 500 });
+    const scored = rows
+      .map((p) => {
+        const conv = (v: number) => (viewer ? convertMinor(v, p.budgetMax.currency, viewer, snapshot) : v);
+        return { p, budgetMin: conv(Number(p.budgetMin.amountMinor)), budgetMax: conv(Number(p.budgetMax.amountMinor)) };
+      })
+      .filter((x) => filters.budgetMaxAtMost === undefined || (x.budgetMin !== null && x.budgetMin <= filters.budgetMaxAtMost))
+      .map((x) => ({
+        id: x.p.id, p: x.p,
+        score: projectRelevance(
+          { id: x.p.id, styleIds: x.p.styleIds, genreId: x.p.genreId, ageGroupId: x.p.ageGroupId, budgetMax: x.budgetMax, deadline: x.p.deadline },
+          { styleId: filters.styleId, genreId: filters.genreId, ageGroupId: filters.ageGroupId, today },
+        ),
+      }));
+    const ordered = projectBandOrder(scored, filters.seed ?? now.toISOString().slice(0, 13));
+    const offset = decodeOffset(cursor);
     const items: ProjectView[] = [];
-    for (const p of page) {
+    for (const { p } of ordered.slice(offset, offset + size)) {
       const author = await this.activeAuthor(p.authorId);
       // A suspended or deleted author's projects leave discovery (D-23 register: suspension hides projects).
       if (author) items.push({ access: "teaser", project: p, authorName: author });
     }
-    return { items, nextCursor: rows.length > size ? encodeCursor(page[page.length - 1]!) : null };
+    return { items, nextCursor: offset + size < ordered.length ? encodeOffset(offset + size) : null, fx: viewer && snapshot ? { date: snapshot.date } : null };
   }
 
   async view(actor: ProjectActor | null, id: string): Promise<ProjectView> {
