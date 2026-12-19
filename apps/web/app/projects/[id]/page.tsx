@@ -163,6 +163,23 @@ function ProjectView() {
     }
   }
 
+  /** FR-PROJ-05: OPEN closes without a match; MATCHED closes as completed (D-77). */
+  async function closeProject() {
+    const reason = p!.status === "MATCHED" ? "COMPLETED" : "CLOSED_WITHOUT_MATCH";
+    const text = reason === "COMPLETED"
+      ? "Mark this book as completed and close the project? Conversations become read-only."
+      : "Close this project without choosing an illustrator? Everyone still in the running is told, and conversations become read-only.";
+    if (!window.confirm(text)) return;
+    setFormError(null);
+    try {
+      await api.closeProject(id, reason);
+      setP(await api.project(id));
+      setNotice(reason === "COMPLETED" ? "Congratulations! The project is closed as completed." : "The project is closed.");
+    } catch (err) {
+      setFormError(describeError(err).message);
+    }
+  }
+
   const status = PROJECT_STATUS[p.status];
   return (
     <VStack gap={6}>
@@ -173,6 +190,9 @@ function ProjectView() {
             <Heading level={1}>{p.title}</Heading>
           </StackItem>
           <Token label={status.label} color={status.color} />
+          {(p.status === "OPEN" || p.status === "MATCHED") && (
+            <Button label={p.status === "MATCHED" ? "Mark as completed" : "Close project"} variant="secondary" onClick={closeProject} />
+          )}
         </HStack>
       </VStack>
 

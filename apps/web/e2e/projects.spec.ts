@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { clearAuthRateLimits, markEmailVerified } from "./limits";
+import { account, publishedProject } from "./journeys";
 
 const password = "coral-teapot-lantern-7";
 
@@ -81,4 +82,16 @@ test("the project form shows field errors next to the inputs", async ({ page }) 
   await page.getByLabel("Book title").fill("X");
   await page.getByRole("button", { name: "Save draft" }).click();
   await expect(page.getByLabel("Book title")).toHaveAttribute("aria-invalid", "true");
+});
+
+test("the author closes an open project without a match (FR-PROJ-05)", async ({ page, baseURL }) => {
+  await clearAuthRateLimits();
+  await account(page, "author", "E2E Closer");
+  const { projectId } = await publishedProject(page, baseURL!);
+  await page.goto(`/projects/${projectId}`);
+  page.once("dialog", (d) => void d.accept());
+  await page.getByRole("button", { name: "Close project" }).click();
+  await expect(page.getByText("The project is closed.")).toBeVisible();
+  await expect(page.getByText("Closed", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Close project" })).toHaveCount(0);
 });

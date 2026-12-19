@@ -327,6 +327,8 @@ export const api = {
   createProject: (b: ProjectInput) => send<Project>("POST", "/projects", b as unknown as Json),
   editProject: (id: string, b: Partial<ProjectInput>, version: number) =>
     request<Project>(`/projects/${encodeURIComponent(id)}`, { method: "PATCH", body: b as unknown as Json, headers: { "if-match": `"${version}"` } }).then((r) => r.data),
+  closeProject: (id: string, reason: "COMPLETED" | "CLOSED_WITHOUT_MATCH") =>
+    send<{ projectId: string; status: "CLOSED"; closeReason: string; closedCandidacies: number }>("POST", `/projects/${encodeURIComponent(id)}/closure`, { reason }),
   publishProject: (id: string) => send<Project>("POST", `/projects/${encodeURIComponent(id)}/publication`),
   apply: (projectId: string, message: string | null) => send<MyCandidacy>("POST", `/projects/${encodeURIComponent(projectId)}/applications`, { message }),
   candidates: (projectId: string) => get<{ items: Candidate[] }>(`/projects/${encodeURIComponent(projectId)}/candidacies`),
