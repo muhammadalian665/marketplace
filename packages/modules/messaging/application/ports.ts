@@ -12,6 +12,7 @@ export interface MessageRecord {
   senderId: string;
   body: string;
   createdAt: Date;
+  attachments: { id: string; fileName: string }[];
 }
 
 export interface ConversationSummary extends ConversationRecord {
@@ -29,6 +30,8 @@ export interface NewMessage {
   idempotencyKey: string;
   createdAt: Date;
   authorMayFollowUp: boolean;
+  /** Media ids: the sender's own screened ATTACHMENT images (D-37). */
+  attachmentIds: string[];
 }
 
 export interface MessagingStore {
@@ -43,6 +46,8 @@ export interface MessagingStore {
   markRead(conversationId: string, userId: string, messageId: string, at: Date): Promise<boolean>;
   unreadTotal(userId: string): Promise<number>;
   isMuted(conversationId: string, userId: string): Promise<boolean>;
+  /** The private storage key of an attachment, if this user takes part in its conversation. */
+  attachmentKeyFor(userId: string, attachmentId: string): Promise<{ key: string; fileName: string } | null>;
   setMuted(conversationId: string, userId: string, muted: boolean): Promise<void>;
   /** Only illustrators block, and only authors are blocked (D-21). */
   block(illustratorId: string, authorId: string): Promise<void>;

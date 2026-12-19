@@ -1,6 +1,8 @@
 import { RuleViolationError, ValidationError } from "@ibm/shared";
 
 export const MESSAGE_MAX_LENGTH = 5000;
+/** D-37: at most 3 screened images per message. */
+export const MAX_ATTACHMENTS = 3;
 
 /** Candidacy states whose conversation stays open (D-33, FR-MSG-05). */
 const OPEN_CANDIDACY_STATES = new Set(["AWAITING_RESPONSE", "CONSIDERING", "SELECTED"]);
@@ -40,9 +42,10 @@ export function isReadOnly(c: ConversationState): boolean {
  * Checks a message before it is sent and returns the follow-up flag after it (FR-MSG-02, FR-MSG-03, D-20):
  * an author who has written to an invitee may not write again until the illustrator replies, accepts or applies.
  */
-export function checkSend(c: ConversationState, party: Party, body: string): { body: string; authorMayFollowUp: boolean } {
+export function checkSend(c: ConversationState, party: Party, body: string, attachments = 0): { body: string; authorMayFollowUp: boolean } {
   const text = body.trim();
-  if (text.length === 0) throw new ValidationError([{ field: "body", message: "Write a message first." }]);
+  if (attachments > MAX_ATTACHMENTS) throw new ValidationError([{ field: "attachmentIds", message: `Attach at most ${MAX_ATTACHMENTS} images.` }]);
+  if (text.length === 0 && attachments === 0) throw new ValidationError([{ field: "body", message: "Write a message first." }]);
   if (text.length > MESSAGE_MAX_LENGTH) throw new ValidationError([{ field: "body", message: `Keep messages under ${MESSAGE_MAX_LENGTH} characters.` }]);
   if (isReadOnly(c)) throw new RuleViolationError("D-33", "This conversation is read-only.");
   if (c.blocked) throw new RuleViolationError("D-21", "Messages can't be sent in this conversation.");

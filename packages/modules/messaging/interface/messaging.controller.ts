@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, Headers, Res, HttpCode, Inject, Param, ParseUUIDPipe, Post, Put, Query, UseGuards } from "@nestjs/common";
 import { z } from "zod";
-import { parseInput, RATE_LIMITER, RATE_LIMITS, type RateLimiter } from "@ibm/platform";
+import { parseInput, RATE_LIMITER, RATE_LIMITS, type ObjectStorage, type RateLimiter } from "@ibm/platform";
 import { ValidationError } from "@ibm/shared";
 import { CurrentPrincipal, SessionGuard, type Principal } from "../../identity/index.js";
 import { Conversations, type ConversationListItem } from "../application/conversations.js";
@@ -10,13 +10,14 @@ import type { ConversationStream, StreamEvent } from "../infrastructure/conversa
 
 export const CONVERSATIONS = Symbol.for("ibm.messaging.Conversations");
 export const CONVERSATION_STREAM = Symbol.for("ibm.messaging.ConversationStream");
+export const ATTACHMENT_STORAGE = Symbol.for("ibm.messaging.AttachmentStorage");
 
 const HEARTBEAT_MS = 25_000;
 const sse = (e: StreamEvent) => `id: ${e.id}\nevent: ${e.type}\ndata: ${JSON.stringify(messageJson(e.data))}\n\n`;
 
 const listQuery = z.object({ limit: z.coerce.number().int().min(1).max(50).default(20), cursor: z.string().max(200).optional() }).strict();
 const messagesQuery = z.object({ limit: z.coerce.number().int().min(1).max(50).default(30), before: z.string().uuid().optional() }).strict();
-const sendSchema = z.object({ body: z.string().max(5000) }).strict();
+const sendSchema = z.object({ body: z.string().max(5000).default(""), attachmentIds: z.array(z.string().uuid()).max(3).default([]) }).strict();
 const readSchema = z.object({ messageId: z.string().uuid() }).strict();
 const idempotencyKey = z.string().uuid();
 const blockSchema = z.object({ authorId: z.string().uuid() }).strict();
@@ -36,7 +37,15 @@ export class MessagingController {
     @Inject(CONVERSATIONS) private readonly conversations: Conversations,
     @Inject(RATE_LIMITER) private readonly limiter: RateLimiter,
     @Inject(CONVERSATION_STREAM) private readonly stream: ConversationStream,
+    @Inject(ATTACHMENT_STORAGE) private readonly storage: ObjectStorage,
   ) {}
+
+  /** SDD 5.1: a 5-minute signed download link, for participants only (D-37). */
+  @Get("attachments/:id/url")
+  async attachmentUrl(@CurrentPrincipal() p: Principal, @Param("id", ParseUUIDPipe) id: string) {
+    const a = await this.conversations.attachmentKey(p, id);
+    return { url: await this.storage.presignGet("attachments", a.key, a.fileName) };
+  }
 
   /** Server-sent events: new messages in the caller's conversations; replays after Last-Event-ID (SDD 7.2, FR-MSG-03). */
   @Get("stream")
@@ -98,7 +107,7 @@ export class MessagingController {
     if (!k.success) throw new ValidationError([{ field: "Idempotency-Key", message: "Send a UUID Idempotency-Key header." }]);
     const input = parseInput(sendSchema, body);
     await this.limiter.enforce(`message:user:${p.userId}`, RATE_LIMITS.message);
-    return messageJson(await this.conversations.send(p, id, input.body, k.data));
+    return messageJson(await this.conversations.send(p, id, input.body, k.data, input.attachmentIds));
   }
 
   @Put("conversations/:id/mute")

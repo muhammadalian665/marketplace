@@ -98,9 +98,9 @@ export class Conversations {
     return { items, nextCursor: rows.length > limit ? items[items.length - 1]!.id : null };
   }
 
-  async send(caller: Caller, id: string, body: string, idempotencyKey: string): Promise<MessageRecord> {
+  async send(caller: Caller, id: string, body: string, idempotencyKey: string, attachmentIds: string[] = []): Promise<MessageRecord> {
     const { c, me } = await this.participant(caller, id);
-    const checked = checkSend(c, me, body);
+    const checked = checkSend(c, me, body, new Set(attachmentIds).size);
     return this.store.append({
       id: uuidv7(),
       conversationId: id,
@@ -110,7 +110,15 @@ export class Conversations {
       idempotencyKey,
       createdAt: this.clock.now(),
       authorMayFollowUp: checked.authorMayFollowUp,
+      attachmentIds: [...new Set(attachmentIds)],
     });
+  }
+
+  /** GET /attachments/{id}/url: participants only (D-37). */
+  async attachmentKey(caller: Caller, attachmentId: string): Promise<{ key: string; fileName: string }> {
+    const a = await this.store.attachmentKeyFor(caller.userId, attachmentId);
+    if (!a) throw new NotFoundError("Attachment");
+    return a;
   }
 
   /** PUT read-position: private to the reader, never moves backwards (D-53, FR-MSG-06). */

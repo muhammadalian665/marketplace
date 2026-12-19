@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
 import { randomUUID } from "node:crypto";
+import { uuidv7 } from "@ibm/shared";
+import { S3ObjectStorage, storageConfigFrom } from "@ibm/platform";
 import { createApp } from "./app.js";
 import { testConfig, testDb } from "./testing.js";
 import { signedInUser } from "./testing-auth.js";
@@ -186,6 +188,42 @@ run("messaging: conversations, messages, follow-up rule, read positions (FR-MSG-
     expect((await send(ill.cookie, c.id, "Hello?")).statusCode).toBe(409);
     expect((await close(author.cookie, "CLOSED_WITHOUT_MATCH")).statusCode).toBe(409);
     expect(await db.outboxEvent.count({ where: { type: "CandidacyClosedByProject", payload: { path: ["projectId"], equals: projectId } } })).toBe(1);
+  });
+
+  it("sends up to 3 of the sender's screened images; only participants get a short signed link (FR-MSG-04, D-37)", async () => {
+    const storage = new S3ObjectStorage(storageConfigFrom(testConfig));
+    const projectId = await project();
+    const ill = await illustrator();
+    await app.inject({ method: "POST", url: `/api/v1/projects/${projectId}/applications`, headers: { origin, cookie: ill.cookie }, payload: {} });
+    const c = await conversationFor(ill.cookie, projectId);
+    async function image(ownerId: string, status: "APPROVED" | "PENDING_SCAN" = "APPROVED") {
+      const id = uuidv7();
+      const key = `attachment/${id}/test/public_1600.webp`;
+      await storage.put("attachments", key, Buffer.from("fake-webp"), "image/webp");
+      await db.mediaAsset.create({ data: { id, ownerId, purpose: "ATTACHMENT", status, quarantineKey: `q/${id}`, declaredBytes: 9 } });
+      await db.mediaVariant.create({ data: { id: uuidv7(), mediaAssetId: id, kind: "PUBLIC_1600", storageKey: key, width: 10, height: 10, bytes: 9 } });
+      return id;
+    }
+    const sendWith = (ids: string[], body = "") =>
+      app.inject({ method: "POST", url: `/api/v1/conversations/${c.id}/messages`, headers: { origin, cookie: ill.cookie, "idempotency-key": randomUUID() }, payload: { body, attachmentIds: ids } });
+
+    const mine = [await image(ill.userId), await image(ill.userId)];
+    const sent = await sendWith(mine);
+    expect(sent.statusCode).toBe(201);
+    expect(sent.json().attachments).toHaveLength(2);
+    expect((await sendWith(mine)).statusCode).toBe(422);
+    expect((await sendWith([await image(author.userId)])).statusCode).toBe(422);
+    expect((await sendWith([await image(ill.userId, "PENDING_SCAN")])).statusCode).toBe(422);
+    expect((await sendWith([uuidv7(), uuidv7(), uuidv7(), uuidv7()])).statusCode).toBe(422);
+
+    const att = sent.json().attachments[0].id;
+    const link = await app.inject({ method: "GET", url: `/api/v1/attachments/${att}/url`, headers: { cookie: author.cookie } });
+    expect(link.statusCode).toBe(200);
+    expect(await (await fetch(link.json().url)).text()).toBe("fake-webp");
+    const stranger = await illustrator();
+    expect((await app.inject({ method: "GET", url: `/api/v1/attachments/${att}/url`, headers: { cookie: stranger.cookie } })).statusCode).toBe(404);
+    const page = (await app.inject({ method: "GET", url: `/api/v1/conversations/${c.id}/messages`, headers: { cookie: author.cookie } })).json();
+    expect(page.items[0].attachments).toHaveLength(2);
   });
 
   it("pushes new messages to the other participant without a refresh and replays after Last-Event-ID (AC-FR-MSG-03-01)", async () => {

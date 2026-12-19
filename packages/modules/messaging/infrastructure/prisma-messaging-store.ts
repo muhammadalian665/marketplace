@@ -1,5 +1,6 @@
 import { Prisma, type PrismaClient } from "@ibm/db";
 import { writeOutbox } from "@ibm/platform";
+import { uuidv7, ValidationError } from "@ibm/shared";
 import type { ConversationRecord, ConversationSummary, MessageRecord, MessagingStore, NewMessage } from "../application/ports.js";
 import { MessagingEvents } from "../application/ports.js";
 
@@ -33,7 +34,10 @@ function toRecord(r: ConversationRow): ConversationRecord {
   };
 }
 
-const messageSelect = { id: true, conversationId: true, senderId: true, body: true, createdAt: true } satisfies Prisma.MessageSelect;
+const messageSelect = {
+  id: true, conversationId: true, senderId: true, body: true, createdAt: true,
+  attachments: { select: { id: true, fileName: true }, orderBy: { createdAt: "asc" } },
+} satisfies Prisma.MessageSelect;
 
 const encode = (at: Date, id: string) => Buffer.from(`${at.toISOString()}|${id}`).toString("base64url");
 function decode(cursor: string): { at: Date; id: string } | null {
@@ -77,7 +81,7 @@ export class PrismaMessagingStore implements MessagingStore {
           SELECT DISTINCT ON (conversation_id) id, conversation_id, sender_id, body, created_at FROM messages
           WHERE conversation_id = ANY(${ids}::uuid[]) ORDER BY conversation_id, id DESC`
       : [];
-    const byConversation = new Map(last.map((m) => [m.conversation_id, { id: m.id, conversationId: m.conversation_id, senderId: m.sender_id, body: m.body, createdAt: m.created_at }]));
+    const byConversation = new Map(last.map((m) => [m.conversation_id, { id: m.id, conversationId: m.conversation_id, senderId: m.sender_id, body: m.body, createdAt: m.created_at, attachments: [] }]));
     const items = pageRows.map((r) => ({
       ...toRecord(r),
       lastMessage: byConversation.get(r.id) ?? null,
@@ -101,10 +105,20 @@ export class PrismaMessagingStore implements MessagingStore {
   async append(m: NewMessage): Promise<MessageRecord> {
     try {
       return await this.db.$transaction(async (tx) => {
-        const saved = await tx.message.create({
+        await tx.message.create({
           data: { id: m.id, conversationId: m.conversationId, senderId: m.senderId, body: m.body, idempotencyKey: m.idempotencyKey, createdAt: m.createdAt },
-          select: messageSelect,
         });
+        if (m.attachmentIds.length) {
+          // Only the sender's own, screened, unused attachment images (D-37).
+          const media = await tx.mediaAsset.findMany({
+            where: { id: { in: m.attachmentIds }, ownerId: m.senderId, purpose: "ATTACHMENT", status: "APPROVED", attachments: { none: {} } },
+            select: { id: true },
+          });
+          if (media.length !== m.attachmentIds.length)
+            throw new ValidationError([{ field: "attachmentIds", message: "Each attachment must be one of your screened images." }]);
+          await tx.messageAttachment.createMany({ data: media.map((x, i) => ({ id: uuidv7(), messageId: m.id, mediaAssetId: x.id, fileName: `image-${i + 1}.webp` })) });
+        }
+        const saved = await tx.message.findUniqueOrThrow({ where: { id: m.id }, select: messageSelect });
         const c = await tx.conversation.update({
           where: { id: m.conversationId },
           data: { lastMessageAt: m.createdAt, authorMayFollowUp: m.authorMayFollowUp, version: { increment: 1 } },
@@ -156,6 +170,15 @@ export class PrismaMessagingStore implements MessagingStore {
       WHERE (c.author_id = ${userId}::uuid OR c.illustrator_id = ${userId}::uuid) AND m.sender_id <> ${userId}::uuid
         AND (rp.last_read_message_id IS NULL OR m.id > rp.last_read_message_id)`;
     return Number(r?.n ?? 0);
+  }
+
+  async attachmentKeyFor(userId: string, attachmentId: string): Promise<{ key: string; fileName: string } | null> {
+    const a = await this.db.messageAttachment.findFirst({
+      where: { id: attachmentId, message: { conversation: { OR: [{ authorId: userId }, { illustratorId: userId }] } } },
+      select: { fileName: true, mediaAsset: { select: { status: true, variants: { where: { kind: "PUBLIC_1600" }, select: { storageKey: true } } } } },
+    });
+    const key = a?.mediaAsset.status === "APPROVED" ? a.mediaAsset.variants[0]?.storageKey : undefined;
+    return a && key ? { key, fileName: a.fileName } : null;
   }
 
   async isMuted(conversationId: string, userId: string): Promise<boolean> {

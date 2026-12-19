@@ -61,7 +61,7 @@ export class ConversationStream {
       where: { id: { gt: lastEventId }, conversation: { OR: [{ authorId: userId }, { illustratorId: userId }] } },
       orderBy: { id: "asc" },
       take: REPLAY_LIMIT,
-      select: { id: true, conversationId: true, senderId: true, body: true, createdAt: true },
+      select: { id: true, conversationId: true, senderId: true, body: true, createdAt: true, attachments: { select: { id: true, fileName: true } } },
     });
     return rows.map((m) => ({ id: m.id, type: "message.created", data: m }));
   }
@@ -71,7 +71,7 @@ export class ConversationStream {
     if (!messageId) return;
     const m = await this.db.message.findUnique({
       where: { id: messageId },
-      select: { id: true, conversationId: true, senderId: true, body: true, createdAt: true, conversation: { select: { authorId: true, illustratorId: true } } },
+      select: { id: true, conversationId: true, senderId: true, body: true, createdAt: true, attachments: { select: { id: true, fileName: true } }, conversation: { select: { authorId: true, illustratorId: true } } },
     });
     if (!m) return;
     const { conversation, ...data } = m;
