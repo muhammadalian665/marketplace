@@ -3,6 +3,7 @@ import type { NestFastifyApplication } from "@nestjs/platform-fastify";
 import { randomUUID } from "node:crypto";
 import { DeliverEmail, LocalEmailSender, MessageEmailRule, NotifyOnEvent, PrismaMessageEmailStore, PrismaNotificationStore } from "@ibm/modules/notifications";
 import { systemClock } from "@ibm/shared";
+import { DeadlineReminders, PrismaDeadlineReminderStore } from "@ibm/modules/projects";
 import { createApp } from "./app.js";
 import { testConfig, testDb } from "./testing.js";
 import { signedInUser } from "./testing-auth.js";
@@ -122,5 +123,19 @@ run("notifications: matrix, in-app list, email suppression and preferences, unre
 
     await db.conversationMute.create({ data: { conversationId: c.id, userId: author.userId } });
     expect(await rule.shouldSchedule(c.id, author.userId)).toBe(false);
+  });
+
+  it("reminds the author once when an OPEN project's deadline passes (FR-PROJ-06, 07, D-76)", async () => {
+    const projectId = await project();
+    await db.project.update({ where: { id: projectId }, data: { deadline: new Date(Date.now() - 2 * 86_400_000) } });
+    const reminders = new DeadlineReminders(new PrismaDeadlineReminderStore(db));
+    expect(await reminders.run(new Date())).toBeGreaterThanOrEqual(1);
+    await reminders.run(new Date());
+    const [event, ...more] = await events(projectId, "ProjectDeadlinePassed");
+    expect(more).toHaveLength(0);
+    const jobs = await new NotifyOnEvent(store(), "http://web.test").handle(event!);
+    expect(jobs[0]).toMatchObject({ userId: author.userId, subject: expect.stringContaining("deadline") });
+    const ill = await illustrator();
+    expect((await invite(author.cookie, projectId, ill.userId)).statusCode).toBe(409);
   });
 });

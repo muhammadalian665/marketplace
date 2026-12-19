@@ -15,7 +15,13 @@ export class PrismaNotificationStore implements NotificationStore {
 
   async context(payload: Record<string, unknown>): Promise<EventContext | null> {
     const candidacyId = typeof payload.candidacyId === "string" ? payload.candidacyId : null;
-    if (!candidacyId) return null;
+    if (!candidacyId) {
+      // Project events with no candidacy concern the author only.
+      const projectId = typeof payload.projectId === "string" ? payload.projectId : null;
+      const p = projectId ? await this.db.project.findUnique({ where: { id: projectId }, select: { title: true, authorId: true } }).catch(() => null) : null;
+      if (!p || !projectId) return null;
+      return { projectId, projectTitle: p.title, authorId: p.authorId, authorName: "", illustratorId: "", illustratorName: "" };
+    }
     const c = await this.db.candidacy.findUnique({
       where: { id: candidacyId },
       select: { illustratorId: true, projectId: true },

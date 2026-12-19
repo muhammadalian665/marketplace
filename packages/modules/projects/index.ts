@@ -6,3 +6,5 @@ export * from "./application/project-lookup.js";
 export { lockProjectRow, PrismaProjectsStore, saveProjectRow } from "./infrastructure/prisma-projects-store.js";
 export { PROJECT_LOOKUP, PROJECT_PARTICIPANTS, ProjectsModule } from "./infrastructure/projects.module.js";
 export { PROJECT_DISCOVERY, PROJECTS, projectToJson, viewToJson } from "./interface/projects.controller.js";
+export * from "./application/deadline-reminders.js";
+export { PrismaDeadlineReminderStore } from "./infrastructure/prisma-deadline-reminder-store.js";

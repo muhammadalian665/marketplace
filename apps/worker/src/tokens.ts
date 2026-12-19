@@ -6,3 +6,4 @@ export const PROCESS_IMAGE = Symbol("PROCESS_IMAGE");
 export const EXPIRE_INVITATIONS = Symbol("EXPIRE_INVITATIONS");
 export const DELIVER_EMAIL = Symbol("DELIVER_EMAIL");
 export const MESSAGE_EMAILS = Symbol("MESSAGE_EMAILS");
+export const DEADLINE_REMINDERS = Symbol("DEADLINE_REMINDERS");

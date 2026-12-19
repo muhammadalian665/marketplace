@@ -14,7 +14,9 @@ import { ExpireInvitations, PrismaCandidacyStore } from "@ibm/modules/candidacy"
 import { OutboxRelayLoop } from "./outbox-relay.loop.js";
 import { DeliverEmail, LocalEmailSender, MessageEmailRule, NotifyOnEvent, PostmarkEmailSender, PrismaMessageEmailStore, PrismaNotificationStore } from "@ibm/modules/notifications";
 import { notificationsOutboxHandler, registerNotificationJobs } from "./notifications.jobs.js";
-import { BOSS, CONFIG, DELIVER_EMAIL, EXPIRE_INVITATIONS, MESSAGE_EMAILS, OUTBOX_HANDLERS, PRISMA, PROCESS_IMAGE } from "./tokens.js";
+import { DeadlineReminders, PrismaDeadlineReminderStore } from "@ibm/modules/projects";
+import { registerProjectJobs } from "./projects.jobs.js";
+import { BOSS, CONFIG, DEADLINE_REMINDERS, DELIVER_EMAIL, EXPIRE_INVITATIONS, MESSAGE_EMAILS, OUTBOX_HANDLERS, PRISMA, PROCESS_IMAGE } from "./tokens.js";
 
 class OutboxRelayService implements OnApplicationBootstrap, OnApplicationShutdown {
   private readonly logger = new Logger("OutboxRelay");
@@ -49,6 +51,7 @@ class JobQueueService implements OnApplicationBootstrap, OnApplicationShutdown {
     @Inject(EXPIRE_INVITATIONS) private readonly expireInvitations: ExpireInvitations,
     @Inject(DELIVER_EMAIL) private readonly deliverEmail: DeliverEmail,
     @Inject(MESSAGE_EMAILS) private readonly messageEmails: MessageEmailRule,
+    @Inject(DEADLINE_REMINDERS) private readonly deadlineReminders: DeadlineReminders,
   ) {
     boss.on("error", (e) => this.logger.error(e.message));
   }
@@ -59,6 +62,7 @@ class JobQueueService implements OnApplicationBootstrap, OnApplicationShutdown {
     await registerMediaJobs(this.boss, this.processImage, (e) => this.logger.error(e instanceof Error ? e.message : "process-image failed"));
     await registerCandidacyJobs(this.boss, this.expireInvitations);
     await registerNotificationJobs(this.boss, this.deliverEmail, this.messageEmails);
+    await registerProjectJobs(this.boss, this.deadlineReminders);
   }
 
   async onApplicationShutdown(): Promise<void> {
@@ -102,6 +106,7 @@ export class WorkerModule {
         },
         { provide: DELIVER_EMAIL, inject: [CLOCK], useFactory: (clock: Clock) => new DeliverEmail(notificationStore, sender, clock) },
         { provide: MESSAGE_EMAILS, useValue: messageEmails },
+        { provide: DEADLINE_REMINDERS, useValue: new DeadlineReminders(new PrismaDeadlineReminderStore(deps.db)) },
         { provide: BOSS, useValue: boss },
         JobQueueService,
         OutboxRelayService,
