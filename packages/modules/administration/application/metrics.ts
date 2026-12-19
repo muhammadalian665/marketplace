@@ -13,6 +13,8 @@ export interface Metrics {
   /** BR-06: of projects matched in the period, the share where both sides wrote messages. */
   matchedWithTwoWayMessages: { matched: number; share: number | null };
   moderation: { openReports: number; reportsReceived: number };
+  /** BR-08, D-82: share of the last 30 days' impressions taken by the most-shown 10%; alert above 35%. */
+  fairness: { topDecileShare: number | null; threshold: number };
 }
 
 export interface MetricsReader {

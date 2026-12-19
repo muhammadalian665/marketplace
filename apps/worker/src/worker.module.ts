@@ -22,6 +22,7 @@ import { Candidacies, CloseProject, PrismaSelectionUnitOfWork, Selections } from
 import { ProjectLookup, PrismaProjectsStore } from "@ibm/modules/projects";
 import { PublicAccounts } from "@ibm/modules/identity";
 import { registerPrivacyJobs } from "./privacy.jobs.js";
+import { registerDiscoveryJobs } from "./discovery.jobs.js";
 import { ACCOUNT_ERASURE, BOSS, DATA_EXPORTS, RETENTION_SWEEP, CONFIG, DEADLINE_REMINDERS, DELIVER_EMAIL, EXPIRE_INVITATIONS, MESSAGE_EMAILS, OUTBOX_HANDLERS, PRISMA, PROCESS_IMAGE } from "./tokens.js";
 
 class OutboxRelayService implements OnApplicationBootstrap, OnApplicationShutdown {
@@ -61,6 +62,8 @@ class JobQueueService implements OnApplicationBootstrap, OnApplicationShutdown {
     @Inject(ACCOUNT_ERASURE) private readonly accountErasure: AccountErasure,
     @Inject(DATA_EXPORTS) private readonly dataExports: DataExports,
     @Inject(RETENTION_SWEEP) private readonly retention: RetentionSweep,
+    @Inject(PRISMA) private readonly db: PrismaClient,
+    @Inject(CONFIG) private readonly config: AppConfig,
   ) {
     boss.on("error", (e) => this.logger.error(e.message));
   }
@@ -73,6 +76,7 @@ class JobQueueService implements OnApplicationBootstrap, OnApplicationShutdown {
     await registerNotificationJobs(this.boss, this.deliverEmail, this.messageEmails);
     await registerProjectJobs(this.boss, this.deadlineReminders);
     await registerPrivacyJobs(this.boss, this.accountErasure, this.dataExports, this.retention);
+    await registerDiscoveryJobs(this.boss, this.db, this.config.OXR_APP_ID);
   }
 
   async onApplicationShutdown(): Promise<void> {

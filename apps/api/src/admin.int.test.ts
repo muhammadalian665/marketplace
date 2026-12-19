@@ -34,6 +34,7 @@ run("admin dashboard, user search and reference data (FR-ADMIN-01 to 03)", () =>
       matchedWithin60Days: { cohort: expect.any(Number) },
       matchedWithTwoWayMessages: { matched: expect.any(Number) },
       moderation: { openReports: expect.any(Number) },
+      fairness: { threshold: 35 },
     });
     expect(m.community.newUsers).toBeGreaterThanOrEqual(2);
   });

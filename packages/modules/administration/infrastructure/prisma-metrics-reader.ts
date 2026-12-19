@@ -37,6 +37,11 @@ export class PrismaMetricsReader implements MetricsReader {
         (SELECT count(*) FROM reports WHERE status IN ('OPEN', 'IN_REVIEW')) AS open_reports,
         (SELECT count(*) FROM reports WHERE created_at >= ${from} AND created_at < ${to}) AS reports_received`;
     const r = row ?? {};
+    const totals = (await this.db.$queryRaw<{ total: bigint }[]>`
+      SELECT sum(impressions)::bigint AS total FROM search_impressions_daily WHERE day >= current_date - 30
+      GROUP BY illustrator_id ORDER BY total DESC`).map((t) => Number(t.total));
+    const all = totals.reduce((a, b) => a + b, 0);
+    const top = totals.slice(0, Math.max(1, Math.ceil(totals.length * 0.1))).reduce((a, b) => a + b, 0);
     return {
       community: { approvedIllustrators: n(r.approved_illustrators), authorsWithPublishedProject: n(r.authors_published), newUsers: n(r.new_users) },
       invitationWithin14Days: { cohort: n(r.cohort), share: share(r.invited_14, r.cohort) },
@@ -45,6 +50,7 @@ export class PrismaMetricsReader implements MetricsReader {
       matchedWithin60Days: { cohort: n(r.cohort), share: share(r.matched_60, r.cohort) },
       matchedWithTwoWayMessages: { matched: n(r.matched), share: share(r.matched_two_way, r.matched) },
       moderation: { openReports: n(r.open_reports), reportsReceived: n(r.reports_received) },
+      fairness: { topDecileShare: share(top, all), threshold: 35 },
     };
   }
 }
