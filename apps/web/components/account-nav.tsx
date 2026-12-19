@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, BookOpen, Compass, Heart, LogOut, MessagesSquare, Palette, Send, UserRound } from "lucide-react";
+import { Bell, BookOpen, Compass, Heart, ShieldCheck, LogOut, MessagesSquare, Palette, Send, UserRound } from "lucide-react";
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { Button } from "@astryxdesign/core/Button";
@@ -44,6 +44,7 @@ export function AccountNav() {
       {me.role === "ILLUSTRATOR" && <TopNavItem label="Find projects" href="/projects" icon={<Icon icon={Compass} />} />}
       {me.role === "ILLUSTRATOR" && <TopNavItem label="My applications" href="/my-applications" icon={<Icon icon={Send} />} />}
       {me.role === "ILLUSTRATOR" && <TopNavItem label="My profile" href="/account/illustrator-profile" icon={<Icon icon={Palette} />} />}
+      {me.role === "ADMINISTRATOR" && <TopNavItem label="Admin" href="/admin" icon={<Icon icon={ShieldCheck} />} />}
       {me.role !== "ADMINISTRATOR" && <TopNavItem label="Saved" href="/saved" icon={<Icon icon={Heart} />} />}
       {me.role !== "ADMINISTRATOR" && <NotificationsLink />}
       {me.role !== "ADMINISTRATOR" && <TopNavItem label="Messages" href="/messages" icon={<Icon icon={MessagesSquare} />} />}

@@ -271,6 +271,27 @@ export interface Favourite {
   createdAt: string;
 }
 
+export interface AdminMetrics {
+  period: { from: string; to: string };
+  community: { approvedIllustrators: number; authorsWithPublishedProject: number; newUsers: number };
+  invitationWithin14Days: { cohort: number; share: number | null };
+  medianHoursToFirstApplication: number | null;
+  reviews: { decided: number; pending: number; oldestWaitingHours: number | null };
+  matchedWithin60Days: { cohort: number; share: number | null };
+  matchedWithTwoWayMessages: { matched: number; share: number | null };
+  moderation: { openReports: number; reportsReceived: number };
+}
+export interface PendingReview { userId: string; displayName: string; bio: string | null; submittedAt: string; approvedImages: number; waitingHours: number }
+export interface ReviewImage { id: string; ownerId: string; ownerName: string; purpose: string; createdAt: string; previewUrl: string }
+export type ReportTarget = "PROFILE" | "PROJECT" | "IMAGE" | "MESSAGE";
+export interface Report {
+  id: string; reporterId: string; targetType: ReportTarget; targetId: string; reason: string; details: string | null;
+  status: "OPEN" | "IN_REVIEW" | "ACTIONED" | "DISMISSED"; outcome: string | null; createdAt: string; targetLabel: string;
+}
+export interface AdminUser { id: string; email: string; displayName: string; role: string; status: string; reviewStatus: string | null; createdAt: string }
+export interface AdminReferenceItem { id: string; slug: string; name: string; active: boolean; sortOrder: number }
+export type ReferenceKind = "styles" | "genres" | "age-groups";
+
 type Json = Record<string, unknown> | unknown[];
 
 export interface RequestOptions {
@@ -346,6 +367,27 @@ export const api = {
   invite: (projectId: string, illustratorId: string, message: string | null = null) =>
     send<Candidate>("POST", `/projects/${encodeURIComponent(projectId)}/invitations`, { illustratorId, message }),
   acceptInvitation: (id: string) => send<{ id: string; status: CandidacyStatus }>("POST", `/invitations/${encodeURIComponent(id)}/acceptance`),
+  report: (b: { targetType: ReportTarget; targetId: string; reason: string; details?: string | null }) => send<{ id: string }>("POST", "/reports", b),
+  admin: {
+    metrics: (from: string, to: string) => get<AdminMetrics>(`/admin/metrics?from=${from}&to=${to}`),
+    reviewQueue: () => get<{ items: PendingReview[] }>("/admin/review-queue"),
+    decideReview: (userId: string, decision: "APPROVE" | "REJECT", reason?: string) =>
+      send<{ reviewStatus: string }>("POST", `/admin/review-queue/${encodeURIComponent(userId)}/decision`, { decision, reason: reason ?? null }),
+    media: () => get<{ items: ReviewImage[] }>("/admin/media"),
+    decideMedia: (id: string, decision: "APPROVE" | "REJECT") => send<{ status: string }>("POST", `/admin/media/${encodeURIComponent(id)}/decision`, { decision }),
+    reports: (status?: Report["status"]) => get<{ items: Report[] }>(`/admin/reports${status ? `?status=${status}` : ""}`),
+    resolveReport: (id: string, status: "ACTIONED" | "DISMISSED", outcome: string) => send<void>("POST", `/admin/reports/${encodeURIComponent(id)}/resolution`, { status, outcome }),
+    reportConversation: (id: string) => get<{ items: { id: string; senderName: string; body: string; createdAt: string }[] }>(`/admin/reports/${encodeURIComponent(id)}/conversation`),
+    moderateProject: (id: string, action: "HIDE" | "RESTORE", reason: string, reportId?: string) =>
+      send<void>("POST", `/admin/projects/${encodeURIComponent(id)}/moderation`, { action, reason, reportId: reportId ?? null }),
+    suspend: (id: string, suspended: boolean, reason: string, reportId?: string) =>
+      send<void>("POST", `/admin/users/${encodeURIComponent(id)}/suspension`, { suspended, reason, reportId: reportId ?? null }),
+    users: (q: string) => get<{ items: AdminUser[] }>(`/admin/users${q ? `?q=${encodeURIComponent(q)}` : ""}`),
+    reference: (kind: ReferenceKind) => get<{ items: AdminReferenceItem[] }>(`/admin/reference/${kind}`),
+    addReference: (kind: ReferenceKind, name: string) => send<{ id: string }>("POST", `/admin/reference/${kind}`, { name }),
+    updateReference: (kind: ReferenceKind, id: string, change: { name?: string; active?: boolean }) =>
+      send<void>("PATCH", `/admin/reference/${kind}/${encodeURIComponent(id)}`, change),
+  },
   favourites: () => get<{ items: Favourite[] }>("/me/favourites"),
   favourite: (targetId: string) => send<void>("PUT", `/me/favourites/${encodeURIComponent(targetId)}`),
   unfavourite: (targetId: string) => send<void>("DELETE", `/me/favourites/${encodeURIComponent(targetId)}`),

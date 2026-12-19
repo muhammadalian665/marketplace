@@ -38,3 +38,23 @@ async function withLocalDb(fn: (c: pg.Client) => Promise<unknown>): Promise<void
     await client.end();
   }
 }
+
+/** Promotes a signed-in account to administrator and marks its sessions as past MFA (TOTP cannot be typed in a test). */
+export async function makeAdministrator(email: string): Promise<void> {
+  await withLocalDb(async (c) => {
+    await c.query(`UPDATE users SET role = 'ADMINISTRATOR' WHERE email = $1`, [email]);
+    await c.query(`UPDATE sessions SET mfa_verified = true WHERE user_id = (SELECT id FROM users WHERE email = $1)`, [email]);
+  });
+}
+
+/** Puts an illustrator in the review queue. */
+export async function markPendingReview(email: string): Promise<void> {
+  await withLocalDb((c) =>
+    c.query(
+      `INSERT INTO illustrator_profiles (user_id, review_status, updated_at)
+       SELECT id, 'PENDING_REVIEW', now() FROM users WHERE email = $1
+       ON CONFLICT (user_id) DO UPDATE SET review_status = 'PENDING_REVIEW', updated_at = now()`,
+      [email],
+    ),
+  );
+}
