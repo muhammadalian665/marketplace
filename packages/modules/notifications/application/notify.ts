@@ -25,6 +25,7 @@ export class NotifyOnEvent {
     const link = side === "AUTHOR" ? `/projects/${ctx.projectId}` : "/my-applications";
     if (rule.inApp) await this.store.insert({ id: uuidv7(), userId, eventId: event.id, type: event.type, title, link });
     if (rule.email !== "IMMEDIATE") return [];
+    if (side === "ILLUSTRATOR" && (await this.store.isBlocked(ctx.illustratorId, ctx.authorId))) return [];
     return [{
       key: `${event.id}:${userId}`,
       userId,

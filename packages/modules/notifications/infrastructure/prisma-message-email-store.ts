@@ -22,7 +22,8 @@ export class PrismaMessageEmailStore implements MessageEmailStore {
     const rp = c.readPositions[0];
     const lastRead = rp?.lastReadMessageId ?? null;
     return {
-      muted: c.mutes.length > 0,
+      // A blocked author's messages never email the illustrator who blocked them (SDD 10.2).
+      muted: c.mutes.length > 0 || (recipientId === c.illustratorId && (await this.db.block.count({ where: { blockerId: c.illustratorId, blockedId: c.authorId } })) > 0),
       emailPending: !!rp?.emailSentAt,
       // UUIDv7 ids order by time.
       readCovers: (messageId) => lastRead !== null && lastRead >= messageId,

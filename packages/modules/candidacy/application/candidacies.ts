@@ -95,6 +95,9 @@ export class Candidacies {
     const account = await this.names.get(illustratorId);
     if (!account || account.status !== "ACTIVE" || !(await this.illustrators.isApproved(illustratorId)))
       throw new ValidationError([{ field: "illustratorId", message: "Only approved illustrators can be invited." }]);
+    // D-21: a block looks like any other unavailable illustrator to the author.
+    if (await this.store.isBlocked(illustratorId, actor.userId))
+      throw new ValidationError([{ field: "illustratorId", message: "This illustrator is not available for invitations." }]);
 
     const existing = await this.store.findForPair(projectId, illustratorId);
     if (existing) {

@@ -9,14 +9,15 @@ export const CONVERSATION_CHANNEL = "conversation_events";
 interface ConversationRow {
   id: string; candidacy_id: string; project_id: string; author_id: string; illustrator_id: string;
   read_only: boolean; author_may_follow_up: boolean; last_message_at: Date | null; created_at: Date;
-  illustrator_has_written: boolean; project_title: string; project_status: string; candidacy_status: string; author_name: string; illustrator_name: string;
+  illustrator_has_written: boolean; blocked: boolean; project_title: string; project_status: string; candidacy_status: string; author_name: string; illustrator_name: string;
 }
 
 const conversationSql = Prisma.sql`
   SELECT c.id, c.candidacy_id, c.project_id, c.author_id, c.illustrator_id, c.read_only, c.author_may_follow_up,
          c.last_message_at, c.created_at, p.title AS project_title, p.status::text AS project_status,
          cd.status::text AS candidacy_status,
-         EXISTS (SELECT 1 FROM messages im WHERE im.conversation_id = c.id AND im.sender_id = c.illustrator_id) AS illustrator_has_written, ua.display_name AS author_name, ui.display_name AS illustrator_name
+         EXISTS (SELECT 1 FROM messages im WHERE im.conversation_id = c.id AND im.sender_id = c.illustrator_id) AS illustrator_has_written,
+         EXISTS (SELECT 1 FROM blocks b WHERE b.blocker_id = c.illustrator_id AND b.blocked_id = c.author_id) AS blocked, ua.display_name AS author_name, ui.display_name AS illustrator_name
   FROM conversations c
   JOIN projects p ON p.id = c.project_id
   JOIN candidacies cd ON cd.id = c.candidacy_id
@@ -26,7 +27,7 @@ const conversationSql = Prisma.sql`
 function toRecord(r: ConversationRow): ConversationRecord {
   return {
     id: r.id, candidacyId: r.candidacy_id, projectId: r.project_id, authorId: r.author_id, illustratorId: r.illustrator_id,
-    readOnly: r.read_only, authorMayFollowUp: r.author_may_follow_up, candidacyStatus: r.candidacy_status, projectStatus: r.project_status, illustratorHasWritten: r.illustrator_has_written,
+    readOnly: r.read_only, authorMayFollowUp: r.author_may_follow_up, candidacyStatus: r.candidacy_status, projectStatus: r.project_status, illustratorHasWritten: r.illustrator_has_written, blocked: r.blocked,
     projectTitle: r.project_title, authorName: r.author_name, illustratorName: r.illustrator_name,
   };
 }
@@ -154,5 +155,33 @@ export class PrismaMessagingStore implements MessagingStore {
       WHERE (c.author_id = ${userId}::uuid OR c.illustrator_id = ${userId}::uuid) AND m.sender_id <> ${userId}::uuid
         AND (rp.last_read_message_id IS NULL OR m.id > rp.last_read_message_id)`;
     return Number(r?.n ?? 0);
+  }
+
+  async isMuted(conversationId: string, userId: string): Promise<boolean> {
+    return (await this.db.conversationMute.count({ where: { conversationId, userId } })) > 0;
+  }
+
+  async setMuted(conversationId: string, userId: string, muted: boolean): Promise<void> {
+    if (muted)
+      await this.db.conversationMute.upsert({ where: { conversationId_userId: { conversationId, userId } }, create: { conversationId, userId }, update: {} });
+    else await this.db.conversationMute.deleteMany({ where: { conversationId, userId } });
+  }
+
+  async block(illustratorId: string, authorId: string): Promise<void> {
+    await this.db.block.upsert({ where: { blockerId_blockedId: { blockerId: illustratorId, blockedId: authorId } }, create: { blockerId: illustratorId, blockedId: authorId }, update: {} });
+  }
+
+  async unblock(illustratorId: string, authorId: string): Promise<void> {
+    await this.db.block.deleteMany({ where: { blockerId: illustratorId, blockedId: authorId } });
+  }
+
+  async roleOf(userId: string): Promise<string | null> {
+    return (await this.db.user.findUnique({ where: { id: userId }, select: { role: true } }))?.role ?? null;
+  }
+
+  async blockedAuthors(illustratorId: string): Promise<{ userId: string; name: string }[]> {
+    const rows = await this.db.block.findMany({ where: { blockerId: illustratorId }, orderBy: { createdAt: "desc" }, select: { blockedId: true } });
+    const users = await this.db.user.findMany({ where: { id: { in: rows.map((r) => r.blockedId) } }, select: { id: true, displayName: true } });
+    return rows.map((r) => ({ userId: r.blockedId, name: users.find((u) => u.id === r.blockedId)?.displayName ?? "Deleted user" }));
   }
 }

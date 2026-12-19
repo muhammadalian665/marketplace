@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, Res, HttpCode, Inject, Param, ParseUUIDPipe, Post, Put, Query, UseGuards } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Headers, Res, HttpCode, Inject, Param, ParseUUIDPipe, Post, Put, Query, UseGuards } from "@nestjs/common";
 import { z } from "zod";
 import { parseInput, RATE_LIMITER, RATE_LIMITS, type RateLimiter } from "@ibm/platform";
 import { ValidationError } from "@ibm/shared";
@@ -19,6 +19,7 @@ const messagesQuery = z.object({ limit: z.coerce.number().int().min(1).max(50).d
 const sendSchema = z.object({ body: z.string().max(5000) }).strict();
 const readSchema = z.object({ messageId: z.string().uuid() }).strict();
 const idempotencyKey = z.string().uuid();
+const blockSchema = z.object({ authorId: z.string().uuid() }).strict();
 
 export const messageJson = (m: MessageRecord) => ({ ...m, createdAt: m.createdAt.toISOString() });
 const itemJson = (c: ConversationListItem) => ({
@@ -98,6 +99,35 @@ export class MessagingController {
     const input = parseInput(sendSchema, body);
     await this.limiter.enforce(`message:user:${p.userId}`, RATE_LIMITS.message);
     return messageJson(await this.conversations.send(p, id, input.body, k.data));
+  }
+
+  @Put("conversations/:id/mute")
+  @HttpCode(204)
+  async mute(@CurrentPrincipal() p: Principal, @Param("id", ParseUUIDPipe) id: string) {
+    await this.conversations.mute(p, id, true);
+  }
+
+  @Delete("conversations/:id/mute")
+  @HttpCode(204)
+  async unmute(@CurrentPrincipal() p: Principal, @Param("id", ParseUUIDPipe) id: string) {
+    await this.conversations.mute(p, id, false);
+  }
+
+  @Get("blocks")
+  async blocks(@CurrentPrincipal() p: Principal) {
+    return { items: await this.conversations.blockedAuthors(p) };
+  }
+
+  @Post("blocks")
+  @HttpCode(204)
+  async block(@CurrentPrincipal() p: Principal, @Body() body: unknown) {
+    await this.conversations.block(p, parseInput(blockSchema, body).authorId, true);
+  }
+
+  @Delete("blocks/:authorId")
+  @HttpCode(204)
+  async unblock(@CurrentPrincipal() p: Principal, @Param("authorId", ParseUUIDPipe) authorId: string) {
+    await this.conversations.block(p, authorId, false);
   }
 
   @Put("conversations/:id/read-position")

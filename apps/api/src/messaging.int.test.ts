@@ -140,6 +140,32 @@ run("messaging: conversations, messages, follow-up rule, read positions (FR-MSG-
     expect((await send(author.cookie, c.id, "Hello?")).statusCode).toBe(409);
   });
 
+  it("mutes per participant; a blocked author can neither message nor invite the illustrator (FR-MSG-07, D-21)", async () => {
+    const projectId = await project();
+    const ill = await illustrator();
+    await app.inject({ method: "POST", url: `/api/v1/projects/${projectId}/applications`, headers: { origin, cookie: ill.cookie }, payload: {} });
+    const c = await conversationFor(author.cookie, projectId);
+    const get = async (cookie: string) => (await app.inject({ method: "GET", url: `/api/v1/conversations/${c.id}`, headers: { cookie } })).json();
+
+    expect((await app.inject({ method: "PUT", url: `/api/v1/conversations/${c.id}/mute`, headers: { origin, cookie: author.cookie } })).statusCode).toBe(204);
+    expect((await get(author.cookie)).muted).toBe(true);
+    expect((await get(ill.cookie)).muted).toBe(false);
+    await app.inject({ method: "DELETE", url: `/api/v1/conversations/${c.id}/mute`, headers: { origin, cookie: author.cookie } });
+    expect((await get(author.cookie)).muted).toBe(false);
+
+    expect((await app.inject({ method: "POST", url: "/api/v1/blocks", headers: { origin, cookie: author.cookie }, payload: { authorId: author.userId } })).statusCode).toBe(403);
+    expect((await app.inject({ method: "POST", url: "/api/v1/blocks", headers: { origin, cookie: ill.cookie }, payload: { authorId: ill.userId } })).statusCode).toBe(422);
+    expect((await app.inject({ method: "POST", url: "/api/v1/blocks", headers: { origin, cookie: ill.cookie }, payload: { authorId: author.userId } })).statusCode).toBe(204);
+    expect((await app.inject({ method: "GET", url: "/api/v1/blocks", headers: { cookie: ill.cookie } })).json().items).toEqual([{ userId: author.userId, name: expect.any(String) }]);
+    expect((await send(author.cookie, c.id, "Hello?")).statusCode).toBe(409);
+    expect((await get(author.cookie)).canSend).toBe(false);
+    const other = await project();
+    expect((await invite(author.cookie, other, ill.userId)).statusCode).toBe(422);
+
+    expect((await app.inject({ method: "DELETE", url: `/api/v1/blocks/${author.userId}`, headers: { origin, cookie: ill.cookie } })).statusCode).toBe(204);
+    expect((await send(author.cookie, c.id, "Hello again")).statusCode).toBe(201);
+  });
+
   it("pushes new messages to the other participant without a refresh and replays after Last-Event-ID (AC-FR-MSG-03-01)", async () => {
     const projectId = await project();
     const ill = await illustrator();

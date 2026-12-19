@@ -3,7 +3,7 @@ import { checkSend, isReadOnly, partyOf, type ConversationState } from "./conver
 
 const base: ConversationState = {
   id: "c", candidacyId: "k", projectId: "p", authorId: "a", illustratorId: "i",
-  readOnly: false, authorMayFollowUp: true, candidacyStatus: "AWAITING_RESPONSE", projectStatus: "OPEN", illustratorHasWritten: false,
+  readOnly: false, authorMayFollowUp: true, candidacyStatus: "AWAITING_RESPONSE", projectStatus: "OPEN", illustratorHasWritten: false, blocked: false,
 };
 
 describe("conversation rules", () => {
@@ -26,6 +26,10 @@ describe("conversation rules", () => {
     expect(isReadOnly({ ...base, candidacyStatus: "SELECTED", projectStatus: "CLOSED" })).toBe(true);
     expect(isReadOnly({ ...base, candidacyStatus: "SELECTED" })).toBe(false);
     expect(() => checkSend({ ...base, readOnly: true }, "ILLUSTRATOR", "x")).toThrow(/read-only/);
+  });
+
+  it("refuses messages once the illustrator blocked the author (D-21)", () => {
+    expect(() => checkSend({ ...base, blocked: true }, "ILLUSTRATOR", "x")).toThrow(/can't be sent/);
   });
 
   it("trims and limits the body", () => {

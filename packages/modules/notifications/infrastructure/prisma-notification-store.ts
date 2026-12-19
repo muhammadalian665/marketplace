@@ -9,6 +9,10 @@ export const MARKETING_WORDING_VERSION = "2026-12";
 export class PrismaNotificationStore implements NotificationStore {
   constructor(private readonly db: PrismaClient) {}
 
+  async isBlocked(illustratorId: string, authorId: string): Promise<boolean> {
+    return (await this.db.block.count({ where: { blockerId: illustratorId, blockedId: authorId } })) > 0;
+  }
+
   async context(payload: Record<string, unknown>): Promise<EventContext | null> {
     const candidacyId = typeof payload.candidacyId === "string" ? payload.candidacyId : null;
     if (!candidacyId) return null;

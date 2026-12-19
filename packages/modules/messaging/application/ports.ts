@@ -42,6 +42,13 @@ export interface MessagingStore {
   /** Moves the reader's private position forward only (D-53). */
   markRead(conversationId: string, userId: string, messageId: string, at: Date): Promise<boolean>;
   unreadTotal(userId: string): Promise<number>;
+  isMuted(conversationId: string, userId: string): Promise<boolean>;
+  setMuted(conversationId: string, userId: string, muted: boolean): Promise<void>;
+  /** Only illustrators block, and only authors are blocked (D-21). */
+  block(illustratorId: string, authorId: string): Promise<void>;
+  unblock(illustratorId: string, authorId: string): Promise<void>;
+  roleOf(userId: string): Promise<string | null>;
+  blockedAuthors(illustratorId: string): Promise<{ userId: string; name: string }[]>;
 }
 
 export const MessagingEvents = { MessageSent: "MessageSent" } as const;

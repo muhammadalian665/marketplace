@@ -20,6 +20,8 @@ export interface ConversationState {
   projectStatus: string;
   /** The illustrator has written at least once; that lifts the follow-up block for good (D-20). */
   illustratorHasWritten: boolean;
+  /** The illustrator blocked the author (D-21). */
+  blocked: boolean;
 }
 
 /** The caller's side of the conversation, or null when they are not a participant. */
@@ -43,6 +45,7 @@ export function checkSend(c: ConversationState, party: Party, body: string): { b
   if (text.length === 0) throw new ValidationError([{ field: "body", message: "Write a message first." }]);
   if (text.length > MESSAGE_MAX_LENGTH) throw new ValidationError([{ field: "body", message: `Keep messages under ${MESSAGE_MAX_LENGTH} characters.` }]);
   if (isReadOnly(c)) throw new RuleViolationError("D-33", "This conversation is read-only.");
+  if (c.blocked) throw new RuleViolationError("D-21", "Messages can't be sent in this conversation.");
   const awaiting = c.candidacyStatus === "AWAITING_RESPONSE";
   if (party === "AUTHOR") {
     if (awaiting && !c.authorMayFollowUp) {

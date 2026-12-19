@@ -118,6 +118,10 @@ export class PrismaCandidacyStore implements CandidacyStore {
     });
   }
 
+  async isBlocked(illustratorId: string, authorId: string): Promise<boolean> {
+    return (await this.db.block.count({ where: { blockerId: illustratorId, blockedId: authorId } })) > 0;
+  }
+
   async findByInvitation(invitationId: string): Promise<CandidacyRecord | null> {
     const r = await this.db.candidacy.findFirst({ where: { invitations: { some: { id: invitationId } } }, select });
     return r ? toCandidacyRecord(r) : null;

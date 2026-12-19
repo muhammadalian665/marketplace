@@ -1,4 +1,4 @@
-import { NotFoundError, uuidv7, type Clock } from "@ibm/shared";
+import { ForbiddenError, NotFoundError, ValidationError, uuidv7, type Clock } from "@ibm/shared";
 import { checkSend, isReadOnly, partyOf, type Party } from "../domain/conversation.js";
 import type { ConversationRecord, ConversationSummary, MessageRecord, MessagingStore } from "./ports.js";
 
@@ -15,6 +15,8 @@ export interface ConversationView {
   /** False while an author waits for an invitee to answer (D-20). */
   canSend: boolean;
   candidacyStatus: string;
+  /** The illustrator blocked the author (D-21). */
+  blocked: boolean;
 }
 
 export interface ConversationListItem extends ConversationView {
@@ -34,8 +36,9 @@ function view(c: ConversationRecord, me: Party): ConversationView {
     me,
     otherParty: me === "AUTHOR" ? { userId: c.illustratorId, name: c.illustratorName } : { userId: c.authorId, name: c.authorName },
     readOnly,
-    canSend: !readOnly && !awaitingAuthor,
+    canSend: !readOnly && !awaitingAuthor && !c.blocked,
     candidacyStatus: c.candidacyStatus,
+    blocked: c.blocked,
   };
 }
 
@@ -64,9 +67,28 @@ export class Conversations {
     };
   }
 
-  async get(caller: Caller, id: string): Promise<ConversationView> {
+  async get(caller: Caller, id: string): Promise<ConversationView & { muted: boolean }> {
     const { c, me } = await this.participant(caller, id);
-    return view(c, me);
+    return { ...view(c, me), muted: await this.store.isMuted(id, caller.userId) };
+  }
+
+  /** FR-MSG-07: a muted conversation sends its participant no message emails (D-70). */
+  async mute(caller: Caller, id: string, muted: boolean): Promise<void> {
+    await this.participant(caller, id);
+    await this.store.setMuted(id, caller.userId, muted);
+  }
+
+  /** FR-MSG-07, D-21: an illustrator blocks an author; it also stops that author's invitations. */
+  async block(caller: Caller & { role: string }, authorId: string, blocked: boolean): Promise<void> {
+    if (caller.role !== "ILLUSTRATOR") throw new ForbiddenError("Only illustrators can block authors.");
+    if (blocked) {
+      if ((await this.store.roleOf(authorId)) !== "AUTHOR") throw new ValidationError([{ field: "authorId", message: "Only authors can be blocked." }]);
+      await this.store.block(caller.userId, authorId);
+    } else await this.store.unblock(caller.userId, authorId);
+  }
+
+  blockedAuthors(caller: Caller): Promise<{ userId: string; name: string }[]> {
+    return this.store.blockedAuthors(caller.userId);
   }
 
   async messages(caller: Caller, id: string, limit: number, before: string | null): Promise<{ items: MessageRecord[]; nextCursor: string | null }> {
