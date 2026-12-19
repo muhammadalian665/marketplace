@@ -84,3 +84,18 @@ export class PrismaModerationStore implements ModerationStore {
     return rows.map((r) => ({ ...r, senderName: users.find((u) => u.id === r.senderId)?.displayName ?? "Deleted user" }));
   }
 }
+
+export class PrismaRestrictedMediaStore {
+  constructor(private readonly db: PrismaClient) {}
+
+  async suspendForRestrictedMedia(ownerId: string, mediaId: string, at: Date): Promise<void> {
+    await this.db.$transaction(async (tx) => {
+      await tx.user.updateMany({ where: { id: ownerId, status: { not: "DELETED" } }, data: { status: "SUSPENDED" } });
+      await tx.session.deleteMany({ where: { userId: ownerId } });
+      const already = await tx.moderationAction.count({ where: { targetId: mediaId, action: "media.restricted" } });
+      if (already) return;
+      await tx.moderationAction.create({ data: { id: uuidv7(at.getTime()), adminId: ownerId, action: "media.restricted", targetType: "media", targetId: mediaId, reason: "Automated screening: suspected CSAM", restricted: true } });
+      await writeAudit(tx, { actorId: null, actorRole: "SYSTEM", action: "account.suspend.restricted_media", targetType: "user", targetId: ownerId, reason: `media ${mediaId}` }, at);
+    });
+  }
+}

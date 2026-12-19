@@ -8,7 +8,8 @@ import { systemClock, type Clock } from "@ibm/shared";
 import { LocalModeration, PrismaMediaStore, ProcessImage, RekognitionModeration, SharpImageProcessor } from "@ibm/modules/media";
 import { PrismaProfilesStore, WatermarkText } from "@ibm/modules/profiles";
 import { AccountSettings, PrismaIdentityStore } from "@ibm/modules/identity";
-import { mediaOutboxHandler, registerMediaJobs } from "./media.jobs.js";
+import { mediaOutboxHandler, registerMediaJobs, restrictedMediaOutboxHandler } from "./media.jobs.js";
+import { PrismaRestrictedMediaStore, RestrictedMediaHandler } from "@ibm/modules/moderation";
 import { registerCandidacyJobs } from "./candidacy.jobs.js";
 import { ExpireInvitations, PrismaCandidacyStore } from "@ibm/modules/candidacy";
 import { OutboxRelayLoop } from "./outbox-relay.loop.js";
@@ -98,7 +99,7 @@ export class WorkerModule {
       providers: [
         { provide: CONFIG, useValue: deps.config },
         { provide: PRISMA, useValue: deps.db },
-        { provide: OUTBOX_HANDLERS, useValue: [mediaOutboxHandler(boss), notificationsOutboxHandler(boss, notify, messageEmails), ...(deps.outboxHandlers ?? [])] },
+        { provide: OUTBOX_HANDLERS, useValue: [mediaOutboxHandler(boss), restrictedMediaOutboxHandler(new RestrictedMediaHandler(new PrismaRestrictedMediaStore(deps.db), systemClock)), notificationsOutboxHandler(boss, notify, messageEmails), ...(deps.outboxHandlers ?? [])] },
         { provide: CLOCK, useValue: systemClock },
         {
           provide: PROCESS_IMAGE,

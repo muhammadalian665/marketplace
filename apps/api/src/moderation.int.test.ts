@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
 import { randomUUID } from "node:crypto";
+import { systemClock, uuidv7 } from "@ibm/shared";
+import { PrismaRestrictedMediaStore, RestrictedMediaHandler } from "@ibm/modules/moderation";
 import { createApp } from "./app.js";
 import { testConfig, testDb } from "./testing.js";
 import { signedInAdmin, signedInUser } from "./testing-auth.js";
@@ -101,5 +103,16 @@ run("moderation: reports, hide and restore, suspension, audited conversation acc
     expect((await resolve()).statusCode).toBe(204);
     expect((await resolve()).statusCode).toBe(409);
     expect(await db.moderationAction.count({ where: { reportId } })).toBe(4);
+  });
+
+  it("a restricted image suspends its uploader at once with a restricted record (FR-MOD-06, D-38)", async () => {
+    const ill = await illustrator();
+    const mediaId = uuidv7();
+    const handler = new RestrictedMediaHandler(new PrismaRestrictedMediaStore(db), systemClock);
+    await handler.handle(ill.userId, mediaId);
+    await handler.handle(ill.userId, mediaId);
+    expect((await db.user.findUniqueOrThrow({ where: { id: ill.userId } })).status).toBe("SUSPENDED");
+    expect((await app.inject({ method: "GET", url: "/api/v1/me", headers: { cookie: ill.cookie } })).statusCode).toBe(401);
+    expect(await db.moderationAction.count({ where: { targetId: mediaId, restricted: true } })).toBe(1);
   });
 });

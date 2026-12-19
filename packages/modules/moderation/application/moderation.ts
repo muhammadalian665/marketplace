@@ -82,3 +82,21 @@ export class Moderation {
     return this.store.conversationForReport(adminId, reportId, r.targetId, this.clock.now());
   }
 }
+
+export interface RestrictedMediaStore {
+  /** Suspends the owner, signs them out and records a restricted moderation action, in one transaction. */
+  suspendForRestrictedMedia(ownerId: string, mediaId: string, at: Date): Promise<void>;
+}
+
+/**
+ * FR-MOD-06, D-38: an image screened as suspected child sexual abuse material is already on the
+ * locked path with no thumbnails; its uploader is suspended at once and the record is restricted.
+ * Reporting to the authorities is a manual, legally guided step outside the app.
+ */
+export class RestrictedMediaHandler {
+  constructor(private readonly store: RestrictedMediaStore, private readonly clock: Clock) {}
+
+  handle(ownerId: string, mediaId: string): Promise<void> {
+    return this.store.suspendForRestrictedMedia(ownerId, mediaId, this.clock.now());
+  }
+}

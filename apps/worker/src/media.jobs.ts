@@ -1,6 +1,7 @@
 import type PgBoss from "pg-boss";
 import type { OutboxHandler } from "@ibm/platform";
-import { MediaEvents, type ProcessImage } from "@ibm/modules/media";
+import { MediaEvents, MediaProcessingEvents, type ProcessImage } from "@ibm/modules/media";
+import type { RestrictedMediaHandler } from "@ibm/modules/moderation";
 import { JOBS, RETRY } from "./jobs.js";
 
 /** Outbox -> queue: a confirmed upload becomes one process-image job (singleton per media). */
@@ -9,6 +10,14 @@ export function mediaOutboxHandler(boss: PgBoss): OutboxHandler {
     if (event.type !== MediaEvents.UploadConfirmed) return;
     const mediaId = String(event.payload.mediaId);
     await boss.send(JOBS.processImage, { mediaId }, { singletonKey: mediaId });
+  };
+}
+
+/** D-38, FR-MOD-06: a restricted image suspends its uploader at once. */
+export function restrictedMediaOutboxHandler(handler: RestrictedMediaHandler): OutboxHandler {
+  return async (event) => {
+    if (event.type !== MediaProcessingEvents.Restricted) return;
+    await handler.handle(String(event.payload.ownerId), String(event.payload.mediaId));
   };
 }
 
