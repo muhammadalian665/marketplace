@@ -98,9 +98,18 @@ export class PrismaProfilesStore implements ProfilesStore {
     return item;
   }
 
-  async listListableCandidates(q: { styleId?: string; genreId?: string; ageGroupId?: string; limit: number; after?: { updatedAt: Date; userId: string } }) {
+  async listListableCandidates(q: { styleId?: string; genreId?: string; ageGroupId?: string; q?: string; availability?: "AVAILABLE" | "LIMITED" | "NOT_TAKING_WORK"; priceUpTo?: number; currency?: string; limit: number; after?: { updatedAt: Date; userId: string } }) {
+    const matching = q.q
+      ? (await this.db.$queryRaw<{ user_id: string }[]>`
+          SELECT ip.user_id FROM illustrator_profiles ip JOIN users u ON u.id = ip.user_id
+          WHERE ip.search @@ websearch_to_tsquery('english', ${q.q}) OR u.display_name ILIKE ${`%${q.q.replace(/[%_\\]/g, "")}%`}
+          LIMIT 2000`).map((r) => r.user_id)
+      : null;
     return this.db.illustratorProfile.findMany({
       where: {
+        ...(matching ? { userId: { in: matching } } : {}),
+        ...(q.availability ? { availability: q.availability } : {}),
+        ...(q.priceUpTo !== undefined ? { priceMin32Minor: { lte: q.priceUpTo }, ...(q.currency ? { priceCurrency: q.currency } : {}) } : {}),
         reviewStatus: "APPROVED",
         visibility: "VISIBLE",
         ...(q.styleId ? { styles: { some: { styleId: q.styleId } } } : {}),

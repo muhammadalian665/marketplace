@@ -16,6 +16,9 @@ export interface DiscoveryFilters {
   styleId?: string;
   genreId?: string;
   ageGroupId?: string;
+  q?: string;
+  budgetMaxAtMost?: number;
+  currency?: string;
 }
 
 export const MAX_PAGE = 50;

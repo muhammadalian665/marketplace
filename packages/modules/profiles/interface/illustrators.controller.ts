@@ -12,6 +12,10 @@ const listQuery = z
     styleId: z.string().uuid().optional(),
     genreId: z.string().uuid().optional(),
     ageGroupId: z.string().uuid().optional(),
+    q: z.string().trim().min(1).max(100).optional(),
+    availability: z.enum(["AVAILABLE", "LIMITED", "NOT_TAKING_WORK"]).optional(),
+    priceUpTo: z.coerce.number().int().min(0).optional(),
+    currency: z.string().length(3).optional(),
   })
   .strict();
 
@@ -24,7 +28,7 @@ export class IllustratorsController {
   @Header("cache-control", "public, max-age=60")
   list(@Query() query: unknown) {
     const q = parseInput(listQuery, query);
-    return this.illustrators.list({ styleId: q.styleId, genreId: q.genreId, ageGroupId: q.ageGroupId }, q.limit ?? 20, q.cursor);
+    return this.illustrators.list({ styleId: q.styleId, genreId: q.genreId, ageGroupId: q.ageGroupId, q: q.q, availability: q.availability, priceUpTo: q.priceUpTo, currency: q.currency }, q.limit ?? 20, q.cursor);
   }
 
   @Get(":id")

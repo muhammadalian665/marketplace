@@ -101,8 +101,14 @@ export class PrismaProjectsStore implements ProjectsStore {
   }
 
   async listDiscoverable(q: DiscoveryQuery): Promise<ProjectRecord[]> {
+    const matching = q.q
+      ? (await this.db.$queryRaw<{ id: string }[]>`SELECT id FROM projects WHERE search @@ websearch_to_tsquery('english', ${q.q}) LIMIT 2000`).map((r) => r.id)
+      : null;
     const rows = await this.db.project.findMany({
       where: {
+        ...(matching ? { id: { in: matching } } : {}),
+        ...(q.currency ? { currency: q.currency } : {}),
+        ...(q.budgetMaxAtMost !== undefined ? { budgetMinMinor: { lte: q.budgetMaxAtMost } } : {}),
         status: "OPEN",
         visibility: "PUBLIC",
         moderationStatus: "VISIBLE",

@@ -55,6 +55,11 @@ export interface DiscoveryQuery {
   styleId?: string;
   genreId?: string;
   ageGroupId?: string;
+  /** Full-text keywords over title, summary and brief (ADR-008). */
+  q?: string;
+  /** Budget window in minor units of `currency`; exact currency only until FX lands (FR-DISC-02). */
+  budgetMaxAtMost?: number;
+  currency?: string;
   /** "YYYY-MM-DD" in UTC; projects past their deadline leave discovery (D-76). */
   today: string;
   limit: number;

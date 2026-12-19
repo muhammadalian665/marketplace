@@ -32,6 +32,12 @@ export interface IllustratorFilters {
   styleId?: string;
   genreId?: string;
   ageGroupId?: string;
+  /** Keywords over name and bio (ADR-008). */
+  q?: string;
+  availability?: "AVAILABLE" | "LIMITED" | "NOT_TAKING_WORK";
+  /** 32-page price ceiling in minor units of `currency`; same currency only until FX lands. */
+  priceUpTo?: number;
+  currency?: string;
 }
 
 /** Opaque cursor over (updatedAt, userId), newest first (SDD 5.1 pagination). */
