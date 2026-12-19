@@ -9,3 +9,4 @@ export const MESSAGE_EMAILS = Symbol("MESSAGE_EMAILS");
 export const DEADLINE_REMINDERS = Symbol("DEADLINE_REMINDERS");
 export const ACCOUNT_ERASURE = Symbol("ACCOUNT_ERASURE");
 export const DATA_EXPORTS = Symbol("DATA_EXPORTS");
+export const RETENTION_SWEEP = Symbol("RETENTION_SWEEP");

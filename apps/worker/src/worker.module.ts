@@ -1,5 +1,5 @@
 import { Inject, Logger, Module, type DynamicModule, type OnApplicationBootstrap, type OnApplicationShutdown } from "@nestjs/common";
-import type { PrismaClient } from "@ibm/db";
+import { createPrismaClient, type PrismaClient } from "@ibm/db";
 import type { AppConfig, OutboxHandler } from "@ibm/platform";
 import type PgBoss from "pg-boss";
 import { createBoss, ensureSchedules } from "./jobs.js";
@@ -17,12 +17,12 @@ import { DeliverEmail, LocalEmailSender, MessageEmailRule, NotifyOnEvent, Postma
 import { notificationsOutboxHandler, registerNotificationJobs } from "./notifications.jobs.js";
 import { DeadlineReminders, PrismaDeadlineReminderStore } from "@ibm/modules/projects";
 import { registerProjectJobs } from "./projects.jobs.js";
-import { AccountErasure, CandidacyDeletionEffects, DataExports, PrismaErasureStore, PrismaExportStore, exportFiles } from "@ibm/modules/privacy";
+import { AccountErasure, CandidacyDeletionEffects, DataExports, PrismaErasureStore, PrismaExportStore, PrismaRetentionStore, RetentionSweep, exportFiles, userIdHash } from "@ibm/modules/privacy";
 import { Candidacies, CloseProject, PrismaSelectionUnitOfWork, Selections } from "@ibm/modules/candidacy";
 import { ProjectLookup, PrismaProjectsStore } from "@ibm/modules/projects";
 import { PublicAccounts } from "@ibm/modules/identity";
 import { registerPrivacyJobs } from "./privacy.jobs.js";
-import { ACCOUNT_ERASURE, BOSS, DATA_EXPORTS, CONFIG, DEADLINE_REMINDERS, DELIVER_EMAIL, EXPIRE_INVITATIONS, MESSAGE_EMAILS, OUTBOX_HANDLERS, PRISMA, PROCESS_IMAGE } from "./tokens.js";
+import { ACCOUNT_ERASURE, BOSS, DATA_EXPORTS, RETENTION_SWEEP, CONFIG, DEADLINE_REMINDERS, DELIVER_EMAIL, EXPIRE_INVITATIONS, MESSAGE_EMAILS, OUTBOX_HANDLERS, PRISMA, PROCESS_IMAGE } from "./tokens.js";
 
 class OutboxRelayService implements OnApplicationBootstrap, OnApplicationShutdown {
   private readonly logger = new Logger("OutboxRelay");
@@ -60,6 +60,7 @@ class JobQueueService implements OnApplicationBootstrap, OnApplicationShutdown {
     @Inject(DEADLINE_REMINDERS) private readonly deadlineReminders: DeadlineReminders,
     @Inject(ACCOUNT_ERASURE) private readonly accountErasure: AccountErasure,
     @Inject(DATA_EXPORTS) private readonly dataExports: DataExports,
+    @Inject(RETENTION_SWEEP) private readonly retention: RetentionSweep,
   ) {
     boss.on("error", (e) => this.logger.error(e.message));
   }
@@ -71,7 +72,7 @@ class JobQueueService implements OnApplicationBootstrap, OnApplicationShutdown {
     await registerCandidacyJobs(this.boss, this.expireInvitations);
     await registerNotificationJobs(this.boss, this.deliverEmail, this.messageEmails);
     await registerProjectJobs(this.boss, this.deadlineReminders);
-    await registerPrivacyJobs(this.boss, this.accountErasure, this.dataExports);
+    await registerPrivacyJobs(this.boss, this.accountErasure, this.dataExports, this.retention);
   }
 
   async onApplicationShutdown(): Promise<void> {
@@ -126,13 +127,25 @@ export class WorkerModule {
             const candidacies = new Candidacies(candidacyStore, new ProjectLookup(new PrismaProjectsStore(deps.db)), { isApproved: async () => true }, new PublicAccounts(new PrismaIdentityStore(deps.db)), clock);
             const effects = new CandidacyDeletionEffects(new CloseProject(uow, clock), new Selections(candidacyStore, uow, clock), candidacies);
             const storage = new S3ObjectStorage(storageConfigFrom(c));
-            return new AccountErasure(new PrismaErasureStore(deps.db), effects, { delete: (b, k) => storage.delete(b as never, k) }, clock);
+            return new AccountErasure(new PrismaErasureStore(deps.db), effects, {
+              delete: (b, k) => storage.delete(b as never, k),
+              mirrorDeletionLog: (userId) => storage.put("restricted", `deletion-log/${userIdHash(userId)}`, Buffer.from(new Date().toISOString()), "text/plain"),
+            }, clock);
           },
         },
         {
           provide: DATA_EXPORTS,
           inject: [CLOCK],
           useFactory: (clock: Clock) => new DataExports(new PrismaExportStore(deps.db), exportFiles(new S3ObjectStorage(storageConfigFrom(c))), clock),
+        },
+        {
+          provide: RETENTION_SWEEP,
+          useFactory: () => {
+            const storage = new S3ObjectStorage(storageConfigFrom(c));
+            const migration = process.env.MIGRATION_DATABASE_URL;
+            const auditDb = migration && migration !== c.DATABASE_URL ? createPrismaClient(migration) : deps.db;
+            return new RetentionSweep(new PrismaRetentionStore(deps.db, auditDb), (key) => storage.delete("exports", key));
+          },
         },
         { provide: BOSS, useValue: boss },
         JobQueueService,

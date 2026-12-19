@@ -38,6 +38,8 @@ export interface DeletionEffects {
 
 export interface ObjectRemover {
   delete(bucket: string, key: string): Promise<void>;
+  /** D-66: a copy of the deletion log outside the database, re-applied after a restore. */
+  mirrorDeletionLog?(userId: string): Promise<void>;
 }
 
 /**
@@ -80,6 +82,7 @@ export class AccountErasure {
     }
     const keys = await this.store.mediaKeys(d.userId);
     await this.store.erase(d.requestId, d.userId, this.clock.now());
+    await this.objects.mirrorDeletionLog?.(d.userId);
     for (const k of keys) await this.objects.delete(k.bucket, k.key).catch(() => undefined);
   }
 }

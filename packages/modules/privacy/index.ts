@@ -7,3 +7,7 @@ export { CandidacyDeletionEffects } from "./infrastructure/candidacy-deletion-ef
 export * from "./application/data-export.js";
 export { PrismaExportStore } from "./infrastructure/prisma-export-store.js";
 export { exportFiles } from "./infrastructure/export-files.js";
+export * from "./application/retention.js";
+export * from "./application/reapply-deletion-log.js";
+export { PrismaRetentionStore } from "./infrastructure/prisma-retention-store.js";
+export { PrismaReapplyStore } from "./infrastructure/prisma-reapply-store.js";
