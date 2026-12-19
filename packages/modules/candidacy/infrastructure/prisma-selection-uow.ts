@@ -43,12 +43,13 @@ export class PrismaSelectionUnitOfWork implements SelectionUnitOfWork {
             title: record.title,
             markMatched: () => project.markMatched(),
             reopenAfterSelectionCancelled: () => project.reopenAfterSelectionCancelled(),
+            close: (reason) => project.close(reason),
           },
           candidacies,
           activeSelection,
           commit: async ({ selection, actorUserId, events }) => {
             const p = project.state;
-            const saved = await saveProjectRow(tx, { ...record, status: p.status, version: p.version, updatedAt: new Date() }, record.version, []);
+            const saved = await saveProjectRow(tx, { ...record, status: p.status, closeReason: p.closeReason, version: p.version, updatedAt: new Date() }, record.version, []);
             if (!saved) throw new StaleVersionError();
             for (const c of candidacies) {
               const s = c.state;
@@ -59,11 +60,12 @@ export class PrismaSelectionUnitOfWork implements SelectionUnitOfWork {
               await saveInvitations(tx, s);
               await writeCandidacyHistory(tx, s.id, c.pullTransitions(), actorUserId, []);
             }
-            await tx.selection.upsert({
-              where: { id: selection.id },
-              create: { id: selection.id, projectId: selection.projectId, candidacyId: selection.candidacyId, selectedAt: selection.selectedAt },
-              update: { cancelledAt: selection.cancelledAt, cancelledBy: selection.cancelledBy },
-            });
+            if (selection)
+              await tx.selection.upsert({
+                where: { id: selection.id },
+                create: { id: selection.id, projectId: selection.projectId, candidacyId: selection.candidacyId, selectedAt: selection.selectedAt },
+                update: { cancelledAt: selection.cancelledAt, cancelledBy: selection.cancelledBy },
+              });
             if (events.length) await writeOutbox(tx, events.map((e) => ({ ...e, aggregateType: "candidacy" })));
           },
         };

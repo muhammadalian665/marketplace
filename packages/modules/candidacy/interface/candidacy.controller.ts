@@ -4,9 +4,13 @@ import { parseInput, RATE_LIMITER, RATE_LIMITS, type RateLimiter } from "@ibm/pl
 import { CurrentPrincipal, SessionGuard, type Principal } from "../../identity/index.js";
 import { Candidacies, type CandidateView, type MyCandidacyView } from "../application/candidacies.js";
 import { Selections } from "../application/selections.js";
+import { CloseProject } from "../application/close-project.js";
 
 export const CANDIDACIES = Symbol.for("ibm.candidacy.Candidacies");
 export const SELECTIONS = Symbol.for("ibm.candidacy.Selections");
+export const CLOSE_PROJECT = Symbol.for("ibm.candidacy.CloseProject");
+
+const closeSchema = z.object({ reason: z.enum(["COMPLETED", "CLOSED_WITHOUT_MATCH"]) }).strict();
 
 const STATUSES = [
   "AWAITING_RESPONSE", "CONSIDERING", "SELECTED", "DECLINED_BY_ILLUSTRATOR", "REJECTED_BY_AUTHOR", "WITHDRAWN_BY_ILLUSTRATOR",
@@ -30,7 +34,15 @@ export class CandidacyController {
     @Inject(CANDIDACIES) private readonly candidacies: Candidacies,
     @Inject(SELECTIONS) private readonly selections: Selections,
     @Inject(RATE_LIMITER) private readonly limiter: RateLimiter,
+    @Inject(CLOSE_PROJECT) private readonly closer: CloseProject,
   ) {}
+
+  /** FR-PROJ-05: close with a reason; open candidacies close and conversations become read-only. */
+  @Post("projects/:id/closure")
+  @HttpCode(200)
+  close(@CurrentPrincipal() p: Principal, @Param("id", ParseUUIDPipe) projectId: string, @Body() body: unknown) {
+    return this.closer.close(p, projectId, parseInput(closeSchema, body).reason);
+  }
 
   @Post("projects/:id/applications")
   @HttpCode(201)

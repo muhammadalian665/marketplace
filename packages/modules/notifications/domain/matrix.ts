@@ -31,6 +31,7 @@ export const MATRIX: Record<string, Rule> = {
   CandidacyRejected: { to: "ILLUSTRATOR", email: "IMMEDIATE", inApp: true, category: "candidacy_updates", title: (p) => `${p.otherName} decided not to go ahead with you for “${p.projectTitle}”` },
   CandidacyWithdrawn: { to: "AUTHOR", email: "IMMEDIATE", inApp: true, category: "candidacy_updates", title: (p) => `${p.otherName} withdrew from “${p.projectTitle}”` },
   SelectionCancelled: { to: "OTHER_PARTY", email: "IMMEDIATE", inApp: true, category: null, title: (p) => `The selection for “${p.projectTitle}” was cancelled` },
+  CandidacyClosedByProject: { to: "ILLUSTRATOR", email: "IMMEDIATE", inApp: true, category: "candidacy_updates", title: (p) => `${p.otherName} closed “${p.projectTitle}”` },
   CandidacyReopened: { to: "ILLUSTRATOR", email: "IMMEDIATE", inApp: true, category: null, title: (p) => `You are back in consideration for “${p.projectTitle}”` },
 };
 

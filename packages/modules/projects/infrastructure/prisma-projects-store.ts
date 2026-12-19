@@ -53,6 +53,7 @@ function columns(p: ProjectRecord) {
     status: p.status,
     visibility: p.visibility,
     moderationStatus: p.moderationStatus,
+    closedAt: p.status === "CLOSED" ? new Date() : null,
     closeReason: p.closeReason,
     publishedAt: p.publishedAt,
     version: p.version,

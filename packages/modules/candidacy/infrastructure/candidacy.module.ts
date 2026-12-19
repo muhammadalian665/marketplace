@@ -7,7 +7,8 @@ import { ILLUSTRATOR_PROFILES, IllustratorProfiles, ProfilesModule } from "../..
 import { PROJECT_LOOKUP, PROJECT_PARTICIPANTS, ProjectLookup, ProjectsModule, type ProjectParticipants } from "../../projects/index.js";
 import { Candidacies } from "../application/candidacies.js";
 import { Selections } from "../application/selections.js";
-import { CANDIDACIES, CandidacyController, SELECTIONS } from "../interface/candidacy.controller.js";
+import { CloseProject } from "../application/close-project.js";
+import { CANDIDACIES, CLOSE_PROJECT, CandidacyController, SELECTIONS } from "../interface/candidacy.controller.js";
 import { PrismaCandidacyStore } from "./prisma-candidacy-store.js";
 import { PrismaSelectionUnitOfWork } from "./prisma-selection-uow.js";
 
@@ -33,6 +34,11 @@ import { PrismaSelectionUnitOfWork } from "./prisma-selection-uow.js";
       provide: SELECTIONS,
       inject: [PRISMA, CLOCK],
       useFactory: (db: PrismaClient, clock: Clock) => new Selections(new PrismaCandidacyStore(db), new PrismaSelectionUnitOfWork(db), clock),
+    },
+    {
+      provide: CLOSE_PROJECT,
+      inject: [PRISMA, CLOCK],
+      useFactory: (db: PrismaClient, clock: Clock) => new CloseProject(new PrismaSelectionUnitOfWork(db), clock),
     },
     {
       provide: PROJECT_PARTICIPANTS,

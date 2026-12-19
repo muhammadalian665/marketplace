@@ -1,3 +1,4 @@
+import type { ProjectForClosure } from "../domain/selection.js";
 import type { Candidacy, CandidacyState, CandidacyStatus, CandidacyTransition } from "../domain/candidacy.js";
 import type { ProjectForSelection, SelectionState } from "../domain/selection.js";
 
@@ -61,7 +62,7 @@ export interface DisplayNames {
 }
 
 /** A project as selection sees it: the aggregate's transitions plus who owns it. */
-export interface ProjectHandle extends ProjectForSelection {
+export interface ProjectHandle extends ProjectForSelection, ProjectForClosure {
   readonly authorId: string;
   readonly title: string;
 }
@@ -77,7 +78,7 @@ export interface SelectionContext {
    * Writes the project and every changed candidacy (with transitions), the new or updated
    * selection, and the events, in the same transaction. Throws on a stale version.
    */
-  commit(change: { selection: SelectionState; actorUserId: string; events: CandidacyEvent[] }): Promise<void>;
+  commit(change: { selection: SelectionState | null; actorUserId: string; events: CandidacyEvent[] }): Promise<void>;
 }
 
 /**
@@ -101,4 +102,6 @@ export const CandidacyEvents = {
   InvitationDeclined: "InvitationDeclined",
   InvitationRevoked: "InvitationRevoked",
   InvitationExpired: "InvitationExpired",
+  ClosedByProject: "CandidacyClosedByProject",
+  ProjectClosed: "ProjectClosed",
 } as const;

@@ -166,6 +166,28 @@ run("messaging: conversations, messages, follow-up rule, read positions (FR-MSG-
     expect((await send(author.cookie, c.id, "Hello again")).statusCode).toBe(201);
   });
 
+  it("closing a project closes open candidacies and makes conversations read-only (FR-PROJ-05, FR-MSG-05)", async () => {
+    const projectId = await project();
+    const ill = await illustrator();
+    await app.inject({ method: "POST", url: `/api/v1/projects/${projectId}/applications`, headers: { origin, cookie: ill.cookie }, payload: {} });
+    const close = (cookie: string, reason: string) => app.inject({ method: "POST", url: `/api/v1/projects/${projectId}/closure`, headers: { origin, cookie }, payload: { reason } });
+
+    expect((await close(author.cookie, "COMPLETED")).statusCode).toBe(409);
+    expect((await close(author.cookie, "ACCOUNT_DELETED")).statusCode).toBe(422);
+    expect((await close((await signedInUser(app, "AUTHOR")).cookie, "CLOSED_WITHOUT_MATCH")).statusCode).toBe(404);
+    const res = await close(author.cookie, "CLOSED_WITHOUT_MATCH");
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ status: "CLOSED", closeReason: "CLOSED_WITHOUT_MATCH", closedCandidacies: 1 });
+
+    const mine = (await app.inject({ method: "GET", url: "/api/v1/me/candidacies", headers: { cookie: ill.cookie } })).json().items;
+    expect(mine.find((c: { projectId: string }) => c.projectId === projectId).status).toBe("CLOSED_BY_PROJECT");
+    const c = await conversationFor(ill.cookie, projectId);
+    expect(c.readOnly).toBe(true);
+    expect((await send(ill.cookie, c.id, "Hello?")).statusCode).toBe(409);
+    expect((await close(author.cookie, "CLOSED_WITHOUT_MATCH")).statusCode).toBe(409);
+    expect(await db.outboxEvent.count({ where: { type: "CandidacyClosedByProject", payload: { path: ["projectId"], equals: projectId } } })).toBe(1);
+  });
+
   it("pushes new messages to the other participant without a refresh and replays after Last-Event-ID (AC-FR-MSG-03-01)", async () => {
     const projectId = await project();
     const ill = await illustrator();
