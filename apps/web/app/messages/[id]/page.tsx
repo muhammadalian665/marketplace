@@ -12,6 +12,7 @@ import { api, type Conversation, type Message } from "@/lib/api";
 import { useMessageStream } from "@/lib/use-message-stream";
 import { CANDIDACY_STATUS } from "@/lib/project-labels";
 import { describeError, FormMessage } from "@/components/form";
+import { ReportButton } from "@/components/report-button";
 
 const time = (iso: string) =>
   new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -148,6 +149,7 @@ export default function ConversationPage({ params }: { params: Promise<{ id: str
                     <ChatMessageBubble>
                       <Text style={{ whiteSpace: "pre-wrap" }}>{m.body}</Text>
                     </ChatMessageBubble>
+                    {!mine && <ReportButton targetType="MESSAGE" targetId={m.id} what={`message from ${conversation.otherParty.name}`} />}
                   </ChatMessage>
                 );
               })}

@@ -12,6 +12,7 @@ import { formatMoney, type PublicIllustrator } from "@/lib/api";
 import { serverGet } from "@/lib/server-api";
 import { InvitePanel } from "@/components/invite-panel";
 import { FavouriteButton } from "@/components/favourite-button";
+import { ReportButton } from "@/components/report-button";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -112,6 +113,7 @@ export default async function IllustratorPage({ params }: Props) {
         </Card>
 
         <FavouriteButton targetId={p.id} forRole="AUTHOR" name={p.displayName} />
+        <ReportButton targetType="PROFILE" targetId={p.id} what="this profile" />
         <InvitePanel illustratorId={p.id} illustratorName={p.displayName} />
       </VStack>
     </Center>
