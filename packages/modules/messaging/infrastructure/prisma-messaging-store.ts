@@ -13,7 +13,8 @@ interface ConversationRow {
 }
 
 const conversationSql = Prisma.sql`
-  SELECT c.id, c.candidacy_id, c.project_id, c.author_id, c.illustrator_id, c.read_only, c.author_may_follow_up,
+  SELECT c.id, c.candidacy_id, c.project_id, c.author_id, c.illustrator_id,
+         (c.read_only OR p.moderation_status = 'HIDDEN') AS read_only, c.author_may_follow_up,
          c.last_message_at, c.created_at, p.title AS project_title, p.status::text AS project_status,
          cd.status::text AS candidacy_status,
          EXISTS (SELECT 1 FROM messages im WHERE im.conversation_id = c.id AND im.sender_id = c.illustrator_id) AS illustrator_has_written,
