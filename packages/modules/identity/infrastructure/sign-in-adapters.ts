@@ -1,3 +1,4 @@
+import type { PrismaClient } from "@ibm/db";
 import { RATE_LIMITS, type RateLimiter } from "@ibm/platform";
 import type { AttemptLimiter, DeletionStatusPort } from "../application/ports.js";
 import type { MfaLimiter } from "../application/verify-session-mfa.js";
@@ -22,11 +23,14 @@ export class RateLimitedMfaAttempts implements MfaLimiter {
 }
 
 /**
- * Safe default until the Privacy module provides the real answer: every
- * PENDING_DELETION account is treated as an erasure request, so sign-in is blocked.
+ * D-89: the account's open deletion request decides. A voluntary deletion may sign in to
+ * cancel; an erasure request (or a missing request, to be safe) blocks sign-in.
  */
-export class BlockAllPendingDeletion implements DeletionStatusPort {
-  async isErasureRequest(): Promise<boolean> {
-    return true;
+export class PrismaDeletionStatus implements DeletionStatusPort {
+  constructor(private readonly db: PrismaClient) {}
+
+  async isErasureRequest(userId: string): Promise<boolean> {
+    const r = await this.db.deletionRequest.findFirst({ where: { userId, status: { in: ["PENDING", "PROCESSING"] } }, orderBy: { createdAt: "desc" }, select: { isErasureRequest: true } });
+    return r?.isErasureRequest ?? true;
   }
 }

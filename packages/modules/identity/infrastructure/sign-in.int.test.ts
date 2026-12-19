@@ -7,7 +7,7 @@ import { AccountUnavailableError, InvalidCredentialsError, SignIn, SignOut } fro
 import { Argon2PasswordHasher } from "./argon2-hasher.js";
 import { CryptoTokenFactory } from "./crypto-tokens.js";
 import { PrismaIdentityStore } from "./prisma-identity-store.js";
-import { BlockAllPendingDeletion, RateLimitedSignInAttempts } from "./sign-in-adapters.js";
+import { PrismaDeletionStatus, RateLimitedSignInAttempts } from "./sign-in-adapters.js";
 
 const run = process.env.DATABASE_URL ? describe : describe.skip;
 
@@ -16,7 +16,7 @@ run("SignIn (integration)", () => {
   const store = new PrismaIdentityStore(db);
   const hasher = new Argon2PasswordHasher();
   const tokens = new CryptoTokenFactory();
-  const signIn = new SignIn(store, hasher, tokens, new RateLimitedSignInAttempts(new RateLimiter(db)), new BlockAllPendingDeletion(), systemClock);
+  const signIn = new SignIn(store, hasher, tokens, new RateLimitedSignInAttempts(new RateLimiter(db)), new PrismaDeletionStatus(db), systemClock);
   const password = "violet-kite-harbour-9";
   const ip = () => `10.7.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}`;
   afterAll(() => db.$disconnect());

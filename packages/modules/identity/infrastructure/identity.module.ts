@@ -14,7 +14,7 @@ import { TotpMfaCrypto } from "./totp.js";
 import { AuthenticateSession } from "../application/authenticate-session.js";
 import { RATE_LIMITER, type RateLimiter } from "@ibm/platform";
 import { AdminGuard, AUTHENTICATE_SESSION, OptionalSessionGuard, SessionGuard } from "../interface/session.guard.js";
-import { BlockAllPendingDeletion, RateLimitedMfaAttempts, RateLimitedSignInAttempts } from "./sign-in-adapters.js";
+import { PrismaDeletionStatus, RateLimitedMfaAttempts, RateLimitedSignInAttempts } from "./sign-in-adapters.js";
 import { Argon2PasswordHasher } from "./argon2-hasher.js";
 import { CryptoTokenFactory } from "./crypto-tokens.js";
 import { PrismaIdentityStore } from "./prisma-identity-store.js";
@@ -39,7 +39,7 @@ import { CONFIRM_PASSWORD_RESET, IdentityController, MANAGE_SESSIONS, MeControll
       provide: SIGN_IN,
       inject: [PRISMA, RATE_LIMITER, CLOCK],
       useFactory: (db: PrismaClient, limiter: RateLimiter, clock: Clock) =>
-        new SignIn(new PrismaIdentityStore(db), new Argon2PasswordHasher(), new CryptoTokenFactory(), new RateLimitedSignInAttempts(limiter), new BlockAllPendingDeletion(), clock),
+        new SignIn(new PrismaIdentityStore(db), new Argon2PasswordHasher(), new CryptoTokenFactory(), new RateLimitedSignInAttempts(limiter), new PrismaDeletionStatus(db), clock),
     },
     {
       provide: SIGN_OUT,

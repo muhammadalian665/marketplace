@@ -9,7 +9,7 @@ import { InvalidCredentialsError, SignIn } from "../application/sign-in.js";
 import { Argon2PasswordHasher } from "./argon2-hasher.js";
 import { CryptoTokenFactory } from "./crypto-tokens.js";
 import { PrismaIdentityStore } from "./prisma-identity-store.js";
-import { BlockAllPendingDeletion, RateLimitedSignInAttempts } from "./sign-in-adapters.js";
+import { PrismaDeletionStatus, RateLimitedSignInAttempts } from "./sign-in-adapters.js";
 
 const run = process.env.DATABASE_URL ? describe : describe.skip;
 
@@ -21,7 +21,7 @@ run("password reset (integration)", () => {
   const box = new SecretBox("x".repeat(32));
   const request = new RequestPasswordReset(store, tokens, box, systemClock);
   const confirm = new ConfirmPasswordReset(store, hasher, tokens, systemClock);
-  const signIn = new SignIn(store, hasher, tokens, new RateLimitedSignInAttempts(new RateLimiter(db)), new BlockAllPendingDeletion(), systemClock);
+  const signIn = new SignIn(store, hasher, tokens, new RateLimitedSignInAttempts(new RateLimiter(db)), new PrismaDeletionStatus(db), systemClock);
   const ip = () => `10.4.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}`;
   const oldPw = "violet-kite-harbour-9";
   const newPw = "amber-lantern-meadow-4";

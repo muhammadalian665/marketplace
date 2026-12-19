@@ -8,7 +8,7 @@ import { SignIn, SignOut } from "../application/sign-in.js";
 import { Argon2PasswordHasher } from "./argon2-hasher.js";
 import { CryptoTokenFactory } from "./crypto-tokens.js";
 import { PrismaIdentityStore } from "./prisma-identity-store.js";
-import { BlockAllPendingDeletion, RateLimitedSignInAttempts } from "./sign-in-adapters.js";
+import { PrismaDeletionStatus, RateLimitedSignInAttempts } from "./sign-in-adapters.js";
 
 const run = process.env.DATABASE_URL ? describe : describe.skip;
 
@@ -23,7 +23,7 @@ run("AuthenticateSession (integration)", () => {
     const email = `as-${Date.now()}-${Math.random()}@example.com`;
     const password = "violet-kite-harbour-9";
     const { userId } = await new RegisterUser(store, hasher, tokens, new SecretBox("x".repeat(32)), systemClock).execute({ email, password, displayName: "A", role: "ILLUSTRATOR" });
-    const r = await new SignIn(store, hasher, tokens, new RateLimitedSignInAttempts(new RateLimiter(db)), new BlockAllPendingDeletion(), systemClock)
+    const r = await new SignIn(store, hasher, tokens, new RateLimitedSignInAttempts(new RateLimiter(db)), new PrismaDeletionStatus(db), systemClock)
       .execute({ email, password, ip: `10.6.${Math.floor(Math.random() * 250)}.1`, userAgent: null });
     return { token: r.sessionToken, userId };
   }
