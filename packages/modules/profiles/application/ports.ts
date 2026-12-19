@@ -20,6 +20,9 @@ export interface ProfilesStore {
    * account status and portfolio size are checked by the caller (SDD 11.1).
    */
   listListableCandidates(q: { styleId?: string; genreId?: string; ageGroupId?: string; limit: number; after?: { updatedAt: Date; userId: string } }): Promise<{ userId: string; updatedAt: Date }[]>;
+  /** Eligible illustrators (SDD 11.1) matching the hard filters, with what the score needs. */
+  rankingCandidates(q: { styleId?: string; genreId?: string; ageGroupId?: string; q?: string; availability?: string; limit: number }): Promise<RankingRow[]>;
+  recordImpressions(illustratorIds: string[], day: string): Promise<void>;
   listPortfolio(userId: string): Promise<PortfolioItemRecord[]>;
   insertPortfolioItem(item: PortfolioItemRecord & { illustratorId: string }): Promise<void>;
   updatePortfolioCaption(userId: string, itemId: string, caption: string | null): Promise<boolean>;
@@ -41,4 +44,18 @@ export interface PortfolioMedia {
     urls: { large: string; thumb: string; watermarked: string | null } | null;
   }>>;
   deleteOwned(ownerId: string, id: string): Promise<void>;
+}
+
+export interface RankingRow {
+  userId: string;
+  styleIds: string[];
+  genreIds: string[];
+  ageGroupIds: string[];
+  priceMin32Minor: number | null;
+  priceMax32Minor: number | null;
+  priceCurrency: string | null;
+  availability: "AVAILABLE" | "LIMITED" | "NOT_TAKING_WORK";
+  availableFrom: string | null;
+  keywordRank: number;
+  lastActiveAt: Date | null;
 }

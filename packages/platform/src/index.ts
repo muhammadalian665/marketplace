@@ -8,3 +8,4 @@ export * from "./secret-box.js";
 export * from "./validate.js";
 export * from "./tokens.js";
 export * from "./storage.js";
+export * from "./fx-rates.js";

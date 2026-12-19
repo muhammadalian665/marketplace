@@ -73,6 +73,28 @@ run("GET /api/v1/illustrators/{id} (public profile)", () => {
     expect((await app.inject({ method: "GET", url: "/api/v1/illustrators?limit=500" })).statusCode).toBe(422);
   });
 
+  it("ranks with a stable per-seed order, counts impressions and compares prices through FX (FR-DISC-03 to 05)", async () => {
+    const today = new Date().toISOString().slice(0, 10);
+    const before = (await db.searchImpressionDaily.findUnique({ where: { day_illustratorId: { day: new Date(`${today}T00:00:00Z`), illustratorId: id } } }))?.impressions ?? 0;
+    const list = async (qs: string) => (await app.inject({ method: "GET", url: `/api/v1/illustrators?limit=50&${qs}` })).json();
+    const a = (await list("seed=alpha")).items.map((i: { id: string }) => i.id);
+    expect((await list("seed=alpha")).items.map((i: { id: string }) => i.id)).toEqual(a);
+    const after = (await db.searchImpressionDaily.findUniqueOrThrow({ where: { day_illustratorId: { day: new Date(`${today}T00:00:00Z`), illustratorId: id } } })).impressions;
+    expect(after).toBeGreaterThan(before);
+
+    // £1,500 is about $1,875 at 0.8 GBP per USD: inside a $2,000 ceiling, outside $1,800.
+    await db.fxRate.deleteMany({ where: { snapshotDate: new Date(`${today}T00:00:00Z`) } });
+    await db.fxRate.createMany({ data: [{ snapshotDate: new Date(`${today}T00:00:00Z`), currency: "GBP", unitsPerUsd: 0.8, fetchedAt: new Date() }, { snapshotDate: new Date(`${today}T00:00:00Z`), currency: "USD", unitsPerUsd: 1, fetchedAt: new Date() }] });
+    const within = await list("currency=USD&priceUpTo=200000");
+    expect(within.items.map((i: { id: string }) => i.id)).toContain(id);
+    expect(within.fx).toEqual({ date: today });
+    expect((await list("currency=USD&priceUpTo=180000")).items.map((i: { id: string }) => i.id)).not.toContain(id);
+    // Stale rates switch conversion off: other currencies no longer match (SDD 11.4).
+    await db.fxRate.updateMany({ where: { snapshotDate: new Date(`${today}T00:00:00Z`) }, data: { fetchedAt: new Date(Date.now() - 80 * 3_600_000) } });
+    expect((await list("currency=USD&priceUpTo=200000")).items.map((i: { id: string }) => i.id)).not.toContain(id);
+    await db.fxRate.deleteMany({ where: { snapshotDate: new Date(`${today}T00:00:00Z`) } });
+  });
+
   it("is not found when hidden or when the account is suspended", async () => {
     await db.illustratorProfile.update({ where: { userId: id }, data: { visibility: "HIDDEN" } });
     expect((await get()).statusCode).toBe(404);

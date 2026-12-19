@@ -1,7 +1,7 @@
-import type { PrismaClient, Tx } from "@ibm/db";
+import { Prisma, type PrismaClient, type Tx } from "@ibm/db";
 import { money, RuleViolationError, isCurrency, type Money } from "@ibm/shared";
-import type { IllustratorProfileState } from "../domain/illustrator-profile.js";
-import type { AuthorProfileData, PortfolioItemRecord, ProfilesStore } from "../application/ports.js";
+import { MIN_PORTFOLIO_IMAGES, type IllustratorProfileState } from "../domain/illustrator-profile.js";
+import type { AuthorProfileData, PortfolioItemRecord, ProfilesStore, RankingRow } from "../application/ports.js";
 
 type Db = PrismaClient | Tx;
 
@@ -123,6 +123,48 @@ export class PrismaProfilesStore implements ProfilesStore {
       orderBy: [{ updatedAt: "desc" }, { userId: "desc" }],
       take: q.limit,
     });
+  }
+
+  async rankingCandidates(q: { styleId?: string; genreId?: string; ageGroupId?: string; q?: string; availability?: string; limit: number }): Promise<RankingRow[]> {
+    const kw = q.q ? Prisma.sql`ts_rank(ip.search, websearch_to_tsquery('english', ${q.q}))` : Prisma.sql`0`;
+    const kwFilter = q.q
+      ? Prisma.sql`AND (ip.search @@ websearch_to_tsquery('english', ${q.q}) OR u.display_name ILIKE ${`%${q.q.replace(/[%_\\]/g, "")}%`})`
+      : Prisma.empty;
+    const rows = await this.db.$queryRaw<{
+      user_id: string; style_ids: string[]; genre_ids: string[]; age_ids: string[]; price_min: bigint | null; price_max: bigint | null;
+      price_currency: string | null; availability: RankingRow["availability"]; available_from: Date | null; kw: number; last_active: Date | null;
+    }[]>`
+      SELECT ip.user_id,
+        COALESCE((SELECT array_agg(style_id::text) FROM illustrator_styles WHERE illustrator_id = ip.user_id), '{}') AS style_ids,
+        COALESCE((SELECT array_agg(genre_id::text) FROM illustrator_genres WHERE illustrator_id = ip.user_id), '{}') AS genre_ids,
+        COALESCE((SELECT array_agg(age_group_id::text) FROM illustrator_age_groups WHERE illustrator_id = ip.user_id), '{}') AS age_ids,
+        ip.price_min_32_minor AS price_min, ip.price_max_32_minor AS price_max, ip.price_currency, ip.availability, ip.available_from,
+        ${kw}::float8 AS kw,
+        (SELECT max(last_seen_at) FROM sessions s WHERE s.user_id = ip.user_id) AS last_active
+      FROM illustrator_profiles ip JOIN users u ON u.id = ip.user_id
+      WHERE ip.review_status = 'APPROVED' AND ip.visibility = 'VISIBLE' AND u.status = 'ACTIVE'
+        AND (SELECT count(*) FROM portfolio_items pi JOIN media_assets m ON m.id = pi.media_asset_id
+             WHERE pi.illustrator_id = ip.user_id AND m.status = 'APPROVED') >= ${MIN_PORTFOLIO_IMAGES}
+        ${q.styleId ? Prisma.sql`AND EXISTS (SELECT 1 FROM illustrator_styles x WHERE x.illustrator_id = ip.user_id AND x.style_id = ${q.styleId}::uuid)` : Prisma.empty}
+        ${q.genreId ? Prisma.sql`AND EXISTS (SELECT 1 FROM illustrator_genres x WHERE x.illustrator_id = ip.user_id AND x.genre_id = ${q.genreId}::uuid)` : Prisma.empty}
+        ${q.ageGroupId ? Prisma.sql`AND EXISTS (SELECT 1 FROM illustrator_age_groups x WHERE x.illustrator_id = ip.user_id AND x.age_group_id = ${q.ageGroupId}::uuid)` : Prisma.empty}
+        ${q.availability ? Prisma.sql`AND ip.availability = ${q.availability}::"Availability"` : Prisma.empty}
+        ${kwFilter}
+      LIMIT ${q.limit}`;
+    return rows.map((r) => ({
+      userId: r.user_id, styleIds: r.style_ids, genreIds: r.genre_ids, ageGroupIds: r.age_ids,
+      priceMin32Minor: r.price_min === null ? null : Number(r.price_min), priceMax32Minor: r.price_max === null ? null : Number(r.price_max),
+      priceCurrency: r.price_currency, availability: r.availability, availableFrom: r.available_from?.toISOString().slice(0, 10) ?? null,
+      keywordRank: Number(r.kw), lastActiveAt: r.last_active,
+    }));
+  }
+
+  async recordImpressions(illustratorIds: string[], day: string): Promise<void> {
+    if (!illustratorIds.length) return;
+    await this.db.$executeRaw`
+      INSERT INTO search_impressions_daily (day, illustrator_id, impressions, updated_at)
+      SELECT ${day}::date, id, 1, now() FROM unnest(${illustratorIds}::uuid[]) AS id
+      ON CONFLICT (day, illustrator_id) DO UPDATE SET impressions = search_impressions_daily.impressions + 1, updated_at = now()`;
   }
 
   transaction<T>(fn: (store: ProfilesStore) => Promise<T>): Promise<T> {

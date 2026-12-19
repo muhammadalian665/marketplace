@@ -16,6 +16,9 @@ const listQuery = z
     availability: z.enum(["AVAILABLE", "LIMITED", "NOT_TAKING_WORK"]).optional(),
     priceUpTo: z.coerce.number().int().min(0).optional(),
     currency: z.string().length(3).optional(),
+    pageCount: z.coerce.number().int().min(4).max(400).optional(),
+    /** Session seed for the stable shuffle (D-43); the web keeps one for 30 minutes. */
+    seed: z.string().max(64).optional(),
   })
   .strict();
 
@@ -28,7 +31,7 @@ export class IllustratorsController {
   @Header("cache-control", "public, max-age=60")
   list(@Query() query: unknown) {
     const q = parseInput(listQuery, query);
-    return this.illustrators.list({ styleId: q.styleId, genreId: q.genreId, ageGroupId: q.ageGroupId, q: q.q, availability: q.availability, priceUpTo: q.priceUpTo, currency: q.currency }, q.limit ?? 20, q.cursor);
+    return this.illustrators.list({ styleId: q.styleId, genreId: q.genreId, ageGroupId: q.ageGroupId, q: q.q, availability: q.availability, priceUpTo: q.priceUpTo, currency: q.currency, pageCount: q.pageCount, seed: q.seed }, q.limit ?? 20, q.cursor);
   }
 
   @Get(":id")

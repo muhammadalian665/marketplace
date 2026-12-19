@@ -3,7 +3,7 @@ import { REVIEW_QUEUE, ReviewQueueController } from "../interface/review-queue.c
 import { PrismaReviewQueue } from "./prisma-review-queue.js";
 import { Module } from "@nestjs/common";
 import type { PrismaClient } from "@ibm/db";
-import { CLOCK, PRISMA, writeOutbox } from "@ibm/platform";
+import { CLOCK, latestFxSnapshot, PRISMA, writeOutbox } from "@ibm/platform";
 import type { Clock } from "@ibm/shared";
 import { AdministrationModule, REFERENCE_DATA, type ReferenceData } from "../../administration/index.js";
 import { IdentityModule, PrismaIdentityStore, PublicAccounts } from "../../identity/index.js";
@@ -46,9 +46,9 @@ import { PrismaProfilesStore } from "./prisma-profiles-store.js";
     },
     {
       provide: PUBLIC_ILLUSTRATORS,
-      inject: [PRISMA, MEDIA_CATALOG, REFERENCE_DATA],
-      useFactory: (db: PrismaClient, media: MediaCatalog, ref: ReferenceData) =>
-        new PublicIllustrators(new PrismaProfilesStore(db), new Portfolio(new PrismaProfilesStore(db), media), new PublicAccounts(new PrismaIdentityStore(db)), ref),
+      inject: [PRISMA, MEDIA_CATALOG, REFERENCE_DATA, CLOCK],
+      useFactory: (db: PrismaClient, media: MediaCatalog, ref: ReferenceData, clock: Clock) =>
+        new PublicIllustrators(new PrismaProfilesStore(db), new Portfolio(new PrismaProfilesStore(db), media), new PublicAccounts(new PrismaIdentityStore(db)), ref, () => latestFxSnapshot(db), clock),
     },
   ],
   exports: [PORTFOLIO, AUTHOR_PROFILES, ILLUSTRATOR_PROFILES],
