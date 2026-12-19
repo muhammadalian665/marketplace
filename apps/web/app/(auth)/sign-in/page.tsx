@@ -29,7 +29,8 @@ export default function SignInPage() {
         const me = await api.me();
         router.push(me.mfaEnabled ? "/sign-in/mfa" : "/account/security?enrol=1");
       } else {
-        router.push("/account");
+        // D-89: a scheduled deletion is offered for cancellation on sign-in.
+        router.push(r.pendingDeletion ? "/account/privacy" : "/account");
       }
       router.refresh();
     } catch (err) {

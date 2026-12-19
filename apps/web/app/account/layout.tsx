@@ -19,6 +19,7 @@ export default function AccountLayout({ children }: { children: ReactNode }) {
     { href: "/account", label: "Account" },
     { href: "/account/security", label: "Security" },
     { href: "/account/emails", label: "Emails" },
+    { href: "/account/privacy", label: "Privacy" },
     ...(me?.role === "AUTHOR" ? [{ href: "/account/author-profile", label: "Author profile" }] : []),
     ...(me?.role === "ILLUSTRATOR"
       ? [

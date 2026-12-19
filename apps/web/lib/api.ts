@@ -388,6 +388,12 @@ export const api = {
     updateReference: (kind: ReferenceKind, id: string, change: { name?: string; active?: boolean }) =>
       send<void>("PATCH", `/admin/reference/${kind}/${encodeURIComponent(id)}`, change),
   },
+  requestExport: () => send<{ id: string }>("POST", "/me/data-exports"),
+  exportStatus: (id: string) =>
+    get<{ id: string; status: "PENDING" | "PROCESSING" | "READY" | "EXPIRED" | "FAILED"; expiresAt: string | null; download: { json: string; files: { name: string; url: string }[] } | null }>(`/me/data-exports/${encodeURIComponent(id)}`),
+  deletionStatus: () => get<{ scheduledFor: string | null; isErasureRequest: boolean }>("/me/deletion-request"),
+  requestDeletion: (erasure: boolean) => send<{ scheduledFor: string }>("POST", "/me/deletion-request", { erasure }),
+  cancelDeletion: () => send<void>("DELETE", "/me/deletion-request"),
   favourites: () => get<{ items: Favourite[] }>("/me/favourites"),
   favourite: (targetId: string) => send<void>("PUT", `/me/favourites/${encodeURIComponent(targetId)}`),
   unfavourite: (targetId: string) => send<void>("DELETE", `/me/favourites/${encodeURIComponent(targetId)}`),
