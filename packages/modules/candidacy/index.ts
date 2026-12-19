@@ -8,3 +8,4 @@ export * from "./application/close-project.js";
 export { PrismaCandidacyStore } from "./infrastructure/prisma-candidacy-store.js";
 export { CandidacyModule } from "./infrastructure/candidacy.module.js";
 export { CANDIDACIES, SELECTIONS } from "./interface/candidacy.controller.js";
+export { PrismaSelectionUnitOfWork } from "./infrastructure/prisma-selection-uow.js";

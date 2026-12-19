@@ -19,6 +19,7 @@ export type JobName = (typeof JOBS)[keyof typeof JOBS];
 
 export const SCHEDULES: { name: JobName; cron: string }[] = [
   { name: JOBS.expireInvitations, cron: "*/5 * * * *" },
+  { name: JOBS.accountErasure, cron: "*/5 * * * *" },
   { name: JOBS.deadlineCheck, cron: "0 6 * * *" },
   { name: JOBS.fxRefresh, cron: "0 1 * * *" },
   { name: JOBS.searchImpressionsRollup, cron: "0 * * * *" },

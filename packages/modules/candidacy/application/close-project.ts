@@ -12,8 +12,17 @@ const AUTHOR_REASONS: readonly ProjectCloseReason[] = ["COMPLETED", "CLOSED_WITH
 export class CloseProject {
   constructor(private readonly uow: SelectionUnitOfWork, private readonly clock: Clock) {}
 
+  /** D-67: deleting an author closes their open projects and notifies candidates. */
+  async closeForAccountDeletion(authorId: string, projectId: string): Promise<void> {
+    await this.closeAs({ userId: authorId, role: "AUTHOR", emailVerified: true }, projectId, "ACCOUNT_DELETED");
+  }
+
   async close(actor: CandidacyActor, projectId: string, reason: ProjectCloseReason): Promise<{ projectId: string; status: "CLOSED"; closeReason: ProjectCloseReason; closedCandidacies: number }> {
     if (!AUTHOR_REASONS.includes(reason)) throw new ValidationError([{ field: "reason", message: "Choose why the project is closing." }]);
+    return this.closeAs(actor, projectId, reason);
+  }
+
+  private async closeAs(actor: CandidacyActor, projectId: string, reason: ProjectCloseReason) {
     const result = await this.uow.run(projectId, async (ctx) => {
       if (ctx.project.authorId !== actor.userId) throw new NotFoundError("Project");
       const before = new Map(ctx.candidacies.map((c) => [c.state.id, c.state.status]));

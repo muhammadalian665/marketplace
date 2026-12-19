@@ -16,7 +16,12 @@ import { DeliverEmail, LocalEmailSender, MessageEmailRule, NotifyOnEvent, Postma
 import { notificationsOutboxHandler, registerNotificationJobs } from "./notifications.jobs.js";
 import { DeadlineReminders, PrismaDeadlineReminderStore } from "@ibm/modules/projects";
 import { registerProjectJobs } from "./projects.jobs.js";
-import { BOSS, CONFIG, DEADLINE_REMINDERS, DELIVER_EMAIL, EXPIRE_INVITATIONS, MESSAGE_EMAILS, OUTBOX_HANDLERS, PRISMA, PROCESS_IMAGE } from "./tokens.js";
+import { AccountErasure, CandidacyDeletionEffects, PrismaErasureStore } from "@ibm/modules/privacy";
+import { Candidacies, CloseProject, PrismaSelectionUnitOfWork, Selections } from "@ibm/modules/candidacy";
+import { ProjectLookup, PrismaProjectsStore } from "@ibm/modules/projects";
+import { PublicAccounts } from "@ibm/modules/identity";
+import { registerPrivacyJobs } from "./privacy.jobs.js";
+import { ACCOUNT_ERASURE, BOSS, CONFIG, DEADLINE_REMINDERS, DELIVER_EMAIL, EXPIRE_INVITATIONS, MESSAGE_EMAILS, OUTBOX_HANDLERS, PRISMA, PROCESS_IMAGE } from "./tokens.js";
 
 class OutboxRelayService implements OnApplicationBootstrap, OnApplicationShutdown {
   private readonly logger = new Logger("OutboxRelay");
@@ -52,6 +57,7 @@ class JobQueueService implements OnApplicationBootstrap, OnApplicationShutdown {
     @Inject(DELIVER_EMAIL) private readonly deliverEmail: DeliverEmail,
     @Inject(MESSAGE_EMAILS) private readonly messageEmails: MessageEmailRule,
     @Inject(DEADLINE_REMINDERS) private readonly deadlineReminders: DeadlineReminders,
+    @Inject(ACCOUNT_ERASURE) private readonly accountErasure: AccountErasure,
   ) {
     boss.on("error", (e) => this.logger.error(e.message));
   }
@@ -63,6 +69,7 @@ class JobQueueService implements OnApplicationBootstrap, OnApplicationShutdown {
     await registerCandidacyJobs(this.boss, this.expireInvitations);
     await registerNotificationJobs(this.boss, this.deliverEmail, this.messageEmails);
     await registerProjectJobs(this.boss, this.deadlineReminders);
+    await registerPrivacyJobs(this.boss, this.accountErasure);
   }
 
   async onApplicationShutdown(): Promise<void> {
@@ -107,6 +114,19 @@ export class WorkerModule {
         { provide: DELIVER_EMAIL, inject: [CLOCK], useFactory: (clock: Clock) => new DeliverEmail(notificationStore, sender, clock) },
         { provide: MESSAGE_EMAILS, useValue: messageEmails },
         { provide: DEADLINE_REMINDERS, useValue: new DeadlineReminders(new PrismaDeadlineReminderStore(deps.db)) },
+        {
+          provide: ACCOUNT_ERASURE,
+          inject: [CLOCK],
+          useFactory: (clock: Clock) => {
+            const uow = new PrismaSelectionUnitOfWork(deps.db);
+            const candidacyStore = new PrismaCandidacyStore(deps.db);
+            // Deletion only withdraws or declines, so approval never matters here.
+            const candidacies = new Candidacies(candidacyStore, new ProjectLookup(new PrismaProjectsStore(deps.db)), { isApproved: async () => true }, new PublicAccounts(new PrismaIdentityStore(deps.db)), clock);
+            const effects = new CandidacyDeletionEffects(new CloseProject(uow, clock), new Selections(candidacyStore, uow, clock), candidacies);
+            const storage = new S3ObjectStorage(storageConfigFrom(c));
+            return new AccountErasure(new PrismaErasureStore(deps.db), effects, { delete: (b, k) => storage.delete(b as never, k) }, clock);
+          },
+        },
         { provide: BOSS, useValue: boss },
         JobQueueService,
         OutboxRelayService,
