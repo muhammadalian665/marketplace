@@ -86,7 +86,7 @@ export class Candidacies {
   }
 
   /** FR-CAND-02, FR-CAND-06: the author invites an approved illustrator, or re-invites after an expiry. */
-  async invite(actor: CandidacyActor, projectId: string, illustratorId: string): Promise<CandidateView> {
+  async invite(actor: CandidacyActor, projectId: string, illustratorId: string, openingMessage: string | null = null): Promise<CandidateView> {
     const now = this.clock.now();
     const project = await this.projects.get(projectId, now);
     if (!project || project.authorId !== actor.userId) throw new NotFoundError("Project");
@@ -106,7 +106,8 @@ export class Candidacies {
       return this.candidate(existing, c, account.displayName);
     }
     const c = Candidacy.startByInvitation(projectId, illustratorId, project.deadline, now);
-    const saved = await this.store.insertInvitation(c.state, c.pullTransitions(), actor.userId, [
+    const opening = openingMessage?.trim() || null;
+    const saved = await this.store.insertInvitation(c.state, c.pullTransitions(), actor.userId, opening, [
       { type: CandidacyEvents.InvitationSent, aggregateId: c.state.id, payload: { candidacyId: c.state.id, projectId, illustratorId, authorId: actor.userId, invitationId: c.state.invitations[0]!.id } },
     ]);
     if (!saved) throw new RuleViolationError("D-59", "This illustrator already has a candidacy for this project.");

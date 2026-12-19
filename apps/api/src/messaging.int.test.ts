@@ -130,6 +130,16 @@ run("messaging: conversations, messages, follow-up rule, read positions (FR-MSG-
     expect((await app.inject({ method: "GET", url: `/api/v1/conversations/${c.id}/messages`, headers: { cookie: stranger.cookie } })).statusCode).toBe(404);
     expect((await send(stranger.cookie, c.id, "hi")).statusCode).toBe(404);
   });
+  it("an invitation's opening message is the conversation's first message (FR-CAND-02)", async () => {
+    const projectId = await project();
+    const ill = await illustrator();
+    const res = await app.inject({ method: "POST", url: `/api/v1/projects/${projectId}/invitations`, headers: { origin, cookie: author.cookie }, payload: { illustratorId: ill.userId, message: "  Your foxes are perfect for this.  " } });
+    expect(res.statusCode).toBe(201);
+    const c = await conversationFor(ill.cookie, projectId);
+    expect(c).toMatchObject({ unreadCount: 1, lastMessage: { body: "Your foxes are perfect for this.", senderId: author.userId } });
+    expect((await send(author.cookie, c.id, "Hello?")).statusCode).toBe(409);
+  });
+
   it("pushes new messages to the other participant without a refresh and replays after Last-Event-ID (AC-FR-MSG-03-01)", async () => {
     const projectId = await project();
     const ill = await illustrator();

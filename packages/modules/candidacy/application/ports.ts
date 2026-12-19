@@ -29,7 +29,8 @@ export interface CandidacyStore {
   /** Candidacies awaiting a response whose pending invitation expired by `now`, oldest first. */
   listWithDueInvitations(now: Date, limit: number): Promise<CandidacyRecord[]>;
   /** Inserts a candidacy started by an invitation, with its invitation, transitions and events (D-59). */
-  insertInvitation(state: CandidacyState, transitions: CandidacyTransition[], actorUserId: string, events: CandidacyEvent[]): Promise<boolean>;
+  /** The opening message, if any, becomes the conversation's first message (FR-CAND-02, D-20). */
+  insertInvitation(state: CandidacyState, transitions: CandidacyTransition[], actorUserId: string, openingMessage: string | null, events: CandidacyEvent[]): Promise<boolean>;
   /** Saves the state if its stored version is still `expectedVersion`, with transitions and events. */
   save(state: CandidacyState, expectedVersion: number, transitions: CandidacyTransition[], actorUserId: string, events: CandidacyEvent[]): Promise<boolean>;
 }

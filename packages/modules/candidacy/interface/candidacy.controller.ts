@@ -16,7 +16,7 @@ const STATUSES = [
 const applySchema = z.object({ message: z.string().max(5000).nullable().optional() }).strict();
 const mineQuery = z.object({ status: z.enum(STATUSES).optional() }).strict();
 
-const inviteSchema = z.object({ illustratorId: z.string().uuid() }).strict();
+const inviteSchema = z.object({ illustratorId: z.string().uuid(), message: z.string().max(5000).nullable().optional() }).strict();
 
 const invitationJson = (i: { id: string; expiresAt: Date } | null) => (i ? { id: i.id, expiresAt: i.expiresAt.toISOString() } : null);
 const candidateJson = (c: CandidateView) => ({ ...c, createdAt: c.createdAt.toISOString(), pendingInvitation: invitationJson(c.pendingInvitation) });
@@ -44,10 +44,10 @@ export class CandidacyController {
   @Post("projects/:id/invitations")
   @HttpCode(201)
   async invite(@CurrentPrincipal() p: Principal, @Param("id", ParseUUIDPipe) projectId: string, @Body() body: unknown) {
-    const { illustratorId } = parseInput(inviteSchema, body);
+    const { illustratorId, message } = parseInput(inviteSchema, body);
     await this.limiter.enforce(`invitation:author:${p.userId}`, RATE_LIMITS.invitationAuthor);
     await this.limiter.enforce(`invitation:project:${projectId}`, RATE_LIMITS.invitationProject);
-    return candidateJson(await this.candidacies.invite(p, projectId, illustratorId));
+    return candidateJson(await this.candidacies.invite(p, projectId, illustratorId, message ?? null));
   }
 
   /** FR-CAND-03: the invitee accepts or declines. */
