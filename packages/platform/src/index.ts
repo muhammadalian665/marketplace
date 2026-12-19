@@ -9,3 +9,4 @@ export * from "./validate.js";
 export * from "./tokens.js";
 export * from "./storage.js";
 export * from "./fx-rates.js";
+export * from "./log-scrub.js";

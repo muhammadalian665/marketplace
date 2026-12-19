@@ -1,3 +1,4 @@
+import { scrubForLog } from "@ibm/platform";
 import { Catch, HttpException, HttpStatus, Logger, type ArgumentsHost, type ExceptionFilter } from "@nestjs/common";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { DomainError, RateLimitedError, ValidationError } from "@ibm/shared";
@@ -44,7 +45,7 @@ export class ProblemFilter implements ExceptionFilter {
     const correlationId = String(req.id);
     const problem = this.toProblem(exception, correlationId, req.url);
     if (exception instanceof RateLimitedError) reply.header("retry-after", String(exception.retryAfterSeconds));
-    if (problem.status >= 500) this.logger.error({ correlationId, err: exception instanceof Error ? exception.message : "unknown" });
+    if (problem.status >= 500) this.logger.error({ correlationId, err: exception instanceof Error ? scrubForLog(`${exception.name}: ${exception.message}`) : "unknown" });
     reply.status(problem.status).header("content-type", "application/problem+json").send(problem);
   }
 
