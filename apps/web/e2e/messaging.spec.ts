@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { fileURLToPath } from "node:url";
 import { clearAuthRateLimits, markIllustratorApproved } from "./limits";
 import { account, publishedProject } from "./journeys";
 
@@ -49,4 +50,26 @@ test("author and illustrator talk in real time; the author waits for the invitee
   await expect(ill.getByText("You blocked this author.")).toBeVisible();
   await authorPage.reload();
   await expect(authorPage.getByText("Messages can't be sent in this conversation.")).toBeVisible();
+});
+
+test("an illustrator sends a screened image; the author sees it (FR-MSG-04)", async ({ browser, baseURL }) => {
+  const authorPage = await browser.newPage({ baseURL });
+  await account(authorPage, "author", "E2E Plume");
+  const { projectId } = await publishedProject(authorPage, baseURL!);
+  const ill = await browser.newPage({ baseURL });
+  await markIllustratorApproved(await account(ill, "illustrator", "E2E Easel"));
+  await ill.request.post(`/api/v1/projects/${projectId}/applications`, { headers: { origin: baseURL! }, data: {} });
+
+  await ill.goto("/messages");
+  await ill.getByRole("link", { name: "E2E Plume" }).click();
+  await ill.locator("input[type=file]").setInputFiles(fileURLToPath(new URL("./fixtures/sample.png", import.meta.url)));
+  await expect(ill.getByText("1 of 3 images ready to send")).toBeVisible({ timeout: 60_000 });
+  await ill.getByRole("textbox", { name: "Message input" }).fill("A first sketch");
+  await ill.keyboard.press("Enter");
+  await expect(ill.getByRole("img", { name: "image-1.webp" })).toBeVisible();
+
+  await authorPage.goto("/messages");
+  await authorPage.getByRole("link", { name: "E2E Easel" }).click();
+  await expect(authorPage.getByText("A first sketch")).toBeVisible();
+  await expect(authorPage.getByRole("img", { name: "image-1.webp" })).toBeVisible();
 });

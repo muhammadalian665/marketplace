@@ -13,6 +13,7 @@ import { useMessageStream } from "@/lib/use-message-stream";
 import { CANDIDACY_STATUS } from "@/lib/project-labels";
 import { describeError, FormMessage } from "@/components/form";
 import { ReportButton } from "@/components/report-button";
+import { AttachmentImage, AttachmentPicker } from "@/components/message-attachments";
 
 const time = (iso: string) =>
   new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -24,6 +25,7 @@ export default function ConversationPage({ params }: { params: Promise<{ id: str
   const [messages, setMessages] = useState<Message[]>([]);
   const [older, setOlder] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
+  const [attachments, setAttachments] = useState<string[]>([]);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // One key per draft, so a retried send after a network error is not saved twice.
@@ -69,14 +71,15 @@ export default function ConversationPage({ params }: { params: Promise<{ id: str
 
   async function submit(value: string) {
     const body = value.trim();
-    if (!body || sending) return;
+    if ((!body && attachments.length === 0) || sending) return;
     pendingKey.current ??= crypto.randomUUID();
     setSending(true);
     setError(null);
     try {
-      const m = await api.sendMessage(id, body, pendingKey.current);
+      const m = await api.sendMessage(id, body, pendingKey.current, attachments);
       pendingKey.current = null;
       setDraft("");
+      setAttachments([]);
       setMessages((prev) => (prev.some((x) => x.id === m.id) ? prev : [...prev, m]));
       setConversation(await api.conversation(id));
     } catch (e) {
@@ -147,7 +150,12 @@ export default function ConversationPage({ params }: { params: Promise<{ id: str
                 return (
                   <ChatMessage key={m.id} sender={mine ? "user" : "assistant"} name={mine ? "You" : conversation.otherParty.name} metadata={time(m.createdAt)}>
                     <ChatMessageBubble>
-                      <Text style={{ whiteSpace: "pre-wrap" }}>{m.body}</Text>
+                      {m.body && <Text style={{ whiteSpace: "pre-wrap" }}>{m.body}</Text>}
+                      {m.attachments.length > 0 && (
+                        <HStack gap={2} wrap="wrap">
+                          {m.attachments.map((a) => <AttachmentImage key={a.id} id={a.id} name={a.fileName} />)}
+                        </HStack>
+                      )}
                     </ChatMessageBubble>
                     {!mine && <ReportButton targetType="MESSAGE" targetId={m.id} what={`message from ${conversation.otherParty.name}`} />}
                   </ChatMessage>
@@ -162,7 +170,10 @@ export default function ConversationPage({ params }: { params: Promise<{ id: str
           <FormMessage error={error} />
           {!conversation.readOnly && !conversation.blocked &&
             (conversation.canSend ? (
+              <VStack gap={2}>
+              <AttachmentPicker ids={attachments} onChange={setAttachments} disabled={sending} />
               <ChatComposer value={draft} onChange={setDraft} onSubmit={submit} isDisabled={sending} placeholder={`Message ${conversation.otherParty.name}…`} />
+              </VStack>
             ) : (
               <Text color="secondary" role="status">You can write again once {conversation.otherParty.name} replies to your invitation.</Text>
             ))}

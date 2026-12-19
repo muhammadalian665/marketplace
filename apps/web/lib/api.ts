@@ -231,6 +231,7 @@ export interface Message {
   senderId: string;
   body: string;
   createdAt: string;
+  attachments: { id: string; fileName: string }[];
 }
 
 export interface Conversation {
@@ -406,8 +407,9 @@ export const api = {
   messages: (id: string, before?: string) =>
     get<{ items: Message[]; nextCursor: string | null }>(`/conversations/${encodeURIComponent(id)}/messages${before ? `?before=${encodeURIComponent(before)}` : ""}`),
   /** The key makes a retried send safe (SDD 5.1, NFR-MSG-01). */
-  sendMessage: (id: string, body: string, idempotencyKey: string) =>
-    send<Message>("POST", `/conversations/${encodeURIComponent(id)}/messages`, { body }, { "idempotency-key": idempotencyKey }),
+  sendMessage: (id: string, body: string, idempotencyKey: string, attachmentIds: string[] = []) =>
+    send<Message>("POST", `/conversations/${encodeURIComponent(id)}/messages`, { body, attachmentIds }, { "idempotency-key": idempotencyKey }),
+  attachmentUrl: (id: string) => get<{ url: string }>(`/attachments/${encodeURIComponent(id)}/url`),
   mute: (id: string, muted: boolean) => send<void>(muted ? "PUT" : "DELETE", `/conversations/${encodeURIComponent(id)}/mute`),
   blockAuthor: (authorId: string) => send<void>("POST", "/blocks", { authorId }),
   unblockAuthor: (authorId: string) => send<void>("DELETE", `/blocks/${encodeURIComponent(authorId)}`),
