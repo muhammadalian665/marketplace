@@ -17,19 +17,29 @@ const AVAILABILITY = [
 ];
 
 /** Keyword, style, genre and age filters (and availability for illustrators); they live in the URL so results are shareable. */
-export function ProjectFilters({ reference, withAvailability = false, searchLabel = "Search projects" }: { reference: Ref; withAvailability?: boolean; searchLabel?: string }) {
+const CURRENCY_OPTIONS = ["GBP", "USD", "EUR", "PKR", "CAD", "AUD", "INR"].map((c) => ({ value: c, label: c }));
+
+export function ProjectFilters({
+  reference, withAvailability = false, searchLabel = "Search projects", money,
+}: { reference: Ref; withAvailability?: boolean; searchLabel?: string; money?: { key: "budgetUpTo" | "priceUpTo"; label: string } }) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
 
   const [keywords, setKeywords] = useState(params.get("q") ?? "");
+  const [amount, setAmount] = useState(money ? params.get(money.key) ?? "" : "");
 
   function search(e: FormEvent) {
     e.preventDefault();
     set("q", keywords.trim() || null);
   }
 
-  function set(key: "styleId" | "genreId" | "ageGroupId" | "availability" | "q", value: string | null) {
+  function setAmountFilter(e: FormEvent) {
+    e.preventDefault();
+    if (money) set(money.key, /^\d+$/.test(amount.trim()) ? amount.trim() : null);
+  }
+
+  function set(key: string, value: string | null) {
     const next = new URLSearchParams(params);
     next.delete("cursor");
     if (value) next.set(key, value);
@@ -38,7 +48,7 @@ export function ProjectFilters({ reference, withAvailability = false, searchLabe
   }
 
   const opts = (items: ReferenceItem[]) => items.map((i) => ({ value: i.id, label: i.name }));
-  const any = ["styleId", "genreId", "ageGroupId", "availability", "q"].some((k) => params.get(k));
+  const any = ["styleId", "genreId", "ageGroupId", "availability", "q", "currency", "budgetUpTo", "priceUpTo"].some((k) => params.get(k));
   return (
     <HStack gap={3} wrap="wrap" vAlign="end">
       <form onSubmit={search} role="search">
@@ -50,7 +60,15 @@ export function ProjectFilters({ reference, withAvailability = false, searchLabe
       {withAvailability && (
         <Selector label="Availability" options={AVAILABILITY} value={params.get("availability")} onChange={(v) => set("availability", v)} placeholder="Any" hasClear width={220} />
       )}
-      {any && <Button label="Clear filters" variant="ghost" onClick={() => { setKeywords(""); router.push(pathname); }} />}
+      {money && (
+        <>
+          <Selector label="Currency" options={CURRENCY_OPTIONS} value={params.get("currency")} onChange={(v) => set("currency", v)} placeholder="Any" hasClear width={140} />
+          <form onSubmit={setAmountFilter}>
+            <TextInput label={money.label} value={amount} onChange={setAmount} placeholder="Whole amount, then Enter" width={200} />
+          </form>
+        </>
+      )}
+      {any && <Button label="Clear filters" variant="ghost" onClick={() => { setKeywords(""); setAmount(""); router.push(pathname); }} />}
     </HStack>
   );
 }

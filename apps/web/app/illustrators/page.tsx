@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { cookies } from "next/headers";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { Grid } from "@astryxdesign/core/Grid";
@@ -35,7 +36,7 @@ const AVAILABILITY = {
   NOT_TAKING_WORK: { label: "Not taking work", color: "gray" },
 } as const;
 
-type Search = { styleId?: string; genreId?: string; ageGroupId?: string; availability?: string; q?: string; cursor?: string };
+type Search = { styleId?: string; genreId?: string; ageGroupId?: string; availability?: string; q?: string; currency?: string; priceUpTo?: string; cursor?: string };
 const UUID = /^[0-9a-f-]{36}$/i;
 
 /** FR-DISC-01: public search of approved, visible illustrators; server-rendered for sharing and SEO. */
@@ -45,16 +46,26 @@ export default async function IllustratorsPage({ searchParams }: { searchParams:
   for (const k of ["styleId", "genreId", "ageGroupId"] as const) if (sp[k] && UUID.test(sp[k]!)) q.set(k, sp[k]!);
   if (sp.availability && sp.availability in AVAILABILITY) q.set("availability", sp.availability);
   if (sp.q?.trim()) q.set("q", sp.q.trim().slice(0, 100));
+  if (sp.currency && /^[A-Z]{3}$/.test(sp.currency)) q.set("currency", sp.currency);
+  if (sp.priceUpTo && /^\d{1,9}$/.test(sp.priceUpTo)) q.set("priceUpTo", String(Number(sp.priceUpTo) * 100));
+  const seed = (await cookies()).get("search_seed")?.value;
+  if (seed) q.set("seed", seed);
   if (sp.cursor) q.set("cursor", sp.cursor);
   const [list, styles, genres, ageGroups] = await Promise.all([
-    serverGet<{ items: IllustratorCard[]; nextCursor: string | null }>(`/illustrators?${q}`, 0),
+    serverGet<{ items: IllustratorCard[]; nextCursor: string | null; fx: { date: string } | null }>(`/illustrators?${q}`, 0),
     serverGet<{ items: ReferenceItem[] }>("/reference/styles", 300),
     serverGet<{ items: ReferenceItem[] }>("/reference/genres", 300),
     serverGet<{ items: ReferenceItem[] }>("/reference/age-groups", 300),
   ]);
   const reference = { styles: styles?.items ?? [], genres: genres?.items ?? [], ageGroups: ageGroups?.items ?? [] };
   const items = list?.items ?? [];
-  const more = list?.nextCursor ? `?${new URLSearchParams({ ...Object.fromEntries(q), cursor: list.nextCursor })}` : null;
+  const pageQuery = new URLSearchParams(Object.entries(sp).filter(([k, v]) => k !== "cursor" && typeof v === "string") as [string, string][]);
+  const more = list?.nextCursor ? `?${new URLSearchParams({ ...Object.fromEntries(pageQuery), cursor: list.nextCursor })}` : null;
+  const fxNote = q.get("currency")
+    ? list?.fx
+      ? `Prices in other currencies are converted approximately, using rates from ${list.fx.date}.`
+      : `Exchange rates are unavailable right now, so only ${q.get("currency")} prices are compared.`
+    : null;
 
   return (
     <VStack gap={8}>
@@ -68,8 +79,9 @@ export default async function IllustratorsPage({ searchParams }: { searchParams:
       </VStack>
 
       <Suspense>
-        <ProjectFilters reference={reference} withAvailability searchLabel="Search illustrators" />
+        <ProjectFilters reference={reference} money={{ key: "priceUpTo", label: "32-page price up to" }} withAvailability searchLabel="Search illustrators" />
       </Suspense>
+      {fxNote && <Text type="supporting" color="secondary">{fxNote}</Text>}
 
       {items.length === 0 ? (
         <Card variant="yellow" padding={8}>

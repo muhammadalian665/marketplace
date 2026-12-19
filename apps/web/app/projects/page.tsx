@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { cookies } from "next/headers";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { Grid } from "@astryxdesign/core/Grid";
@@ -20,7 +21,7 @@ export const metadata: Metadata = {
   description: "Children's book projects looking for an illustrator: style, age group, budget and delivery date.",
 };
 
-type Search = { styleId?: string; genreId?: string; ageGroupId?: string; q?: string; cursor?: string };
+type Search = { styleId?: string; genreId?: string; ageGroupId?: string; q?: string; currency?: string; budgetUpTo?: string; cursor?: string };
 const UUID = /^[0-9a-f-]{36}$/i;
 
 /** Public project discovery, server-rendered for search engines (FR-PROJ-04, ADR-003). */
@@ -29,11 +30,15 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
   const q = new URLSearchParams({ limit: "24" });
   for (const k of ["styleId", "genreId", "ageGroupId"] as const) if (sp[k] && UUID.test(sp[k]!)) q.set(k, sp[k]!);
   if (sp.q?.trim()) q.set("q", sp.q.trim().slice(0, 100));
+  if (sp.currency && /^[A-Z]{3}$/.test(sp.currency)) q.set("currency", sp.currency);
+  if (sp.budgetUpTo && /^\d{1,9}$/.test(sp.budgetUpTo)) q.set("budgetUpTo", String(Number(sp.budgetUpTo) * 100));
+  const seed = (await cookies()).get("search_seed")?.value;
+  if (seed) q.set("seed", seed);
   if (sp.cursor) q.set("cursor", sp.cursor);
 
   const [list, styles, genres, ageGroups] = await Promise.all([
     // Not cached: a project an author just published should appear straight away.
-    serverGet<{ items: ProjectTeaser[]; nextCursor: string | null }>(`/projects?${q}`, 0),
+    serverGet<{ items: ProjectTeaser[]; nextCursor: string | null; fx: { date: string } | null }>(`/projects?${q}`, 0),
     serverGet<{ items: ReferenceItem[] }>("/reference/styles", 300),
     serverGet<{ items: ReferenceItem[] }>("/reference/genres", 300),
     serverGet<{ items: ReferenceItem[] }>("/reference/age-groups", 300),
@@ -41,7 +46,13 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
   const reference = { styles: styles?.items ?? [], genres: genres?.items ?? [], ageGroups: ageGroups?.items ?? [] };
   const names = new Map([...reference.styles, ...reference.genres, ...reference.ageGroups].map((i) => [i.id, i.name]));
   const items = list?.items ?? [];
-  const more = list?.nextCursor ? `?${new URLSearchParams({ ...Object.fromEntries(q), cursor: list.nextCursor })}` : null;
+  const pageQuery = new URLSearchParams(Object.entries(sp).filter(([k, v]) => k !== "cursor" && typeof v === "string") as [string, string][]);
+  const more = list?.nextCursor ? `?${new URLSearchParams({ ...Object.fromEntries(pageQuery), cursor: list.nextCursor })}` : null;
+  const fxNote = q.get("currency")
+    ? list?.fx
+      ? `Prices in other currencies are converted approximately, using rates from ${list.fx.date}.`
+      : `Exchange rates are unavailable right now, so only ${q.get("currency")} prices are compared.`
+    : null;
 
   return (
     <VStack gap={8}>
@@ -57,8 +68,9 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
       </VStack>
 
       <Suspense>
-        <ProjectFilters reference={reference} />
+        <ProjectFilters reference={reference} money={{ key: "budgetUpTo", label: "Budget up to" }} />
       </Suspense>
+      {fxNote && <Text type="supporting" color="secondary">{fxNote}</Text>}
 
       {items.length === 0 ? (
         <Card variant="yellow" padding={8}>

@@ -16,6 +16,13 @@ test("anyone finds a project by keyword; the illustrator directory filters by av
   await expect(visitor).toHaveURL(/q=/);
   await expect(visitor.getByRole("link", { name: title, exact: true })).toBeVisible();
 
+  // Budget filter in pounds (FR-DISC-02): the project's £2,000 minimum fits £2,500, not £1,000.
+  const kw = encodeURIComponent(title.split(" ").pop()!);
+  await visitor.goto(`/projects?q=${kw}&currency=GBP&budgetUpTo=2500`);
+  await expect(visitor.getByRole("link", { name: title, exact: true })).toBeVisible();
+  await visitor.goto(`/projects?q=${kw}&currency=GBP&budgetUpTo=1000`);
+  await expect(visitor.getByRole("heading", { name: "No projects match yet" })).toBeVisible();
+
   await visitor.goto("/illustrators?availability=NOT_TAKING_WORK&q=nobody-matches-this-zzz");
   await expect(visitor.getByRole("heading", { name: "No illustrators match yet" })).toBeVisible();
   await expect(visitor.getByRole("button", { name: "Clear filters" })).toBeVisible();
