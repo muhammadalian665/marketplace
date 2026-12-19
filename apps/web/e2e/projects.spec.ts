@@ -95,3 +95,17 @@ test("the author closes an open project without a match (FR-PROJ-05)", async ({ 
   await expect(page.getByText("Closed", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Close project" })).toHaveCount(0);
 });
+
+test("the author edits a published project and the change is saved with history (FR-PROJ-03)", async ({ page, baseURL }) => {
+  await clearAuthRateLimits();
+  await account(page, "author", "E2E Editor");
+  const { projectId } = await publishedProject(page, baseURL!);
+  await page.goto(`/projects/${projectId}`);
+  await page.getByRole("button", { name: "Edit details" }).click();
+  await page.getByLabel("Title").fill("The Kite Thief Returns");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText("Changes saved.", { exact: false })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "The Kite Thief Returns" })).toBeVisible();
+  const versions = await (await page.request.get(`/api/v1/projects/${projectId}/versions`)).json();
+  expect(versions.items[0].changedFields).toEqual(["title"]);
+});

@@ -106,6 +106,7 @@ function ProjectView() {
   const [fields, setFields] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [formKey, setFormKey] = useState(0);
+  const [editing, setEditing] = useState(false);
 
   useEffect(() => {
     api.project(id).then(
@@ -141,7 +142,8 @@ function ProjectView() {
     setNotice(null);
     try {
       setP(await api.editProject(id, input, p!.version));
-      setNotice("Changes saved.");
+      setEditing(false);
+      setNotice(p!.status === "DRAFT" ? "Changes saved." : "Changes saved. Candidates are told about changes to budget, dates, pages, styles, age group or genre.");
     } catch (err) {
       const d = describeError(err);
       if (d.message.includes("changed")) {
@@ -216,7 +218,18 @@ function ProjectView() {
       ) : (
         <>
           <FormMessage error={formError} />
-          <Overview p={{ ...p, access: "owner", authorName: "" }} names={names} />
+          {editing ? (
+            <VStack gap={3}>
+              {p.status === "MATCHED" && <Text color="secondary">An illustrator is selected, so only the title, summary and brief can change (D-61).</Text>}
+              <ProjectForm key={formKey} initial={p} submitLabel="Save changes" busy={busy} error={null} fields={fields} onSubmit={save} />
+              <Button label="Cancel editing" variant="ghost" onClick={() => setEditing(false)} />
+            </VStack>
+          ) : (
+            <>
+              {(p.status === "OPEN" || p.status === "MATCHED") && <Button label="Edit details" variant="secondary" onClick={() => setEditing(true)} />}
+              <Overview p={{ ...p, access: "owner", authorName: "" }} names={names} />
+            </>
+          )}
           <Divider />
           <Applicants projectId={p.id} onProjectChanged={() => void api.project(id).then((r) => setP(r))} />
         </>
