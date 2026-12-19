@@ -8,6 +8,7 @@ import { ProfilesModule } from "@ibm/modules/profiles";
 import { ProjectsModule } from "@ibm/modules/projects";
 import { CandidacyModule } from "@ibm/modules/candidacy";
 import { MessagingModule } from "@ibm/modules/messaging";
+import { NotificationsModule } from "@ibm/modules/notifications";
 import { systemClock } from "@ibm/shared";
 import { HealthController } from "./health.controller.js";
 import { CLOCK, CONFIG, PRISMA, RATE_LIMITER } from "./tokens.js";
@@ -17,7 +18,7 @@ export class AppModule {
   static register(deps: { config: AppConfig; db: PrismaClient }): DynamicModule {
     return {
       module: AppModule,
-      imports: [IdentityModule, AdministrationModule, ProfilesModule, MediaModule, ProjectsModule, CandidacyModule, MessagingModule],
+      imports: [IdentityModule, AdministrationModule, ProfilesModule, MediaModule, ProjectsModule, CandidacyModule, MessagingModule, NotificationsModule],
       controllers: [HealthController],
       providers: [
         { provide: CONFIG, useValue: deps.config },

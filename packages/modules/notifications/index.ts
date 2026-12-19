@@ -1,0 +1,10 @@
+export * from "./domain/matrix.js";
+export * from "./application/ports.js";
+export * from "./application/notify.js";
+export * from "./application/deliver-email.js";
+export * from "./application/notifications.js";
+export { PrismaNotificationStore, MARKETING_WORDING_VERSION } from "./infrastructure/prisma-notification-store.js";
+export { PostmarkEmailSender, LocalEmailSender } from "./infrastructure/email-senders.js";
+export { NotificationsModule } from "./infrastructure/notifications.module.js";
+export * from "./application/message-email-rule.js";
+export { PrismaMessageEmailStore } from "./infrastructure/prisma-message-email-store.js";

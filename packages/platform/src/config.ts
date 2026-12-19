@@ -22,6 +22,7 @@ const schema = z.object({
   MODERATION_REJECT_CONFIDENCE: z.coerce.number().min(0).max(100).default(90),
   MODERATION_REVIEW_CONFIDENCE: z.coerce.number().min(0).max(100).default(50),
   POSTMARK_TOKEN: z.string().optional(),
+  EMAIL_FROM: z.string().default("Illustrated Book Marketplace <hello@example.com>"),
   OXR_APP_ID: z.string().optional(),
   SENTRY_DSN: z.string().optional(),
 });
