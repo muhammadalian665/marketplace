@@ -24,7 +24,7 @@ describe("relevance score (SDD 11.2)", () => {
     const a = bandOrder(items, "seed-1");
     expect(a[0]!.userId).toBe("z");
     expect(bandOrder(items, "seed-1")).toEqual(a);
-    const orders = new Set(["s1", "s2", "s3", "s4", "s5", "s6"].map((s) => bandOrder(items, s).map((i) => i.userId).join()));
+    const orders = new Set(Array.from({ length: 20 }, (_, i) => `seed-${i}`).map((s) => bandOrder(items, s).map((i) => i.userId).join()));
     expect(orders.size).toBe(2);
   });
 });
