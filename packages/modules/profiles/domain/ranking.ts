@@ -1,5 +1,3 @@
-import { createHash } from "node:crypto";
-
 /** What the relevance score reads about one eligible illustrator (SDD 11.2). */
 export interface RankingCandidate {
   userId: string;
@@ -63,9 +61,19 @@ export function relevance(c: RankingCandidate, q: RankingQuery): number {
  * eligible illustrator gets a fair turn and paging stays stable for the session (D-43).
  */
 export function bandOrder<T extends { userId: string; score: number }>(items: T[], seed: string): T[] {
-  const h = (id: string) => createHash("sha256").update(`${id}:${seed}`).digest("hex");
+  const h = (id: string) => fnv1a(`${id}:${seed}`);
   return [...items].sort((a, b) => {
     const band = Math.floor(b.score * 10) - Math.floor(a.score * 10);
     return band !== 0 ? band : h(a.userId) < h(b.userId) ? -1 : 1;
   });
+}
+
+/** FNV-1a: a small, stable, dependency-free hash for the shuffle (not for security). */
+function fnv1a(text: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h;
 }
