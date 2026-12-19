@@ -157,6 +157,13 @@ export class ProjectsController {
     return viewToJson(view);
   }
 
+  /** FR-PROJ-03: the owner's view of a published project's edit history. */
+  @Get("projects/:id/versions")
+  @UseGuards(SessionGuard)
+  async versions(@CurrentPrincipal() p: Principal, @Param("id", ParseUUIDPipe) id: string) {
+    return { items: (await this.projects.history(p, id)).map((v) => ({ versionNumber: v.versionNumber, changedFields: v.changedFields, isMaterial: v.isMaterial, createdAt: v.createdAt.toISOString() })) };
+  }
+
   @Patch("projects/:id")
   @UseGuards(SessionGuard)
   async edit(

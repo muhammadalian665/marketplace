@@ -103,8 +103,10 @@ run("/api/v1/projects (FR-PROJ-01, FR-PROJ-02)", () => {
 
     const again = await app.inject({ method: "POST", url: `/api/v1/projects/${p.id}/publication`, headers: { origin, cookie } });
     expect(again.statusCode).toBe(409);
+    // FR-PROJ-03: a published project is edited with version history.
     const edit = await app.inject({ method: "PATCH", url: `/api/v1/projects/${p.id}`, headers: { origin, cookie }, payload: { title: "Changed" } });
-    expect(edit.statusCode).toBe(409);
+    expect(edit.statusCode).toBe(200);
+    expect(await db.projectVersion.count({ where: { projectId: p.id } })).toBe(1);
   });
 
   it("hides other authors' projects as not found", async () => {

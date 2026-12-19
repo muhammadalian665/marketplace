@@ -17,6 +17,15 @@ export interface ProjectDetails {
   visibility: ProjectVisibility;
 }
 
+/** One row of a published project's edit history (FR-PROJ-03, D-61). */
+export interface ProjectVersionEntry {
+  versionNumber: number;
+  changedFields: string[];
+  isMaterial: boolean;
+  editedBy: string;
+  snapshot: Record<string, unknown>;
+}
+
 export interface ProjectRecord extends ProjectDetails {
   id: string;
   authorId: string;
@@ -48,7 +57,8 @@ export interface ProjectsStore {
    * Saves the record if its stored version is still `expectedVersion`, with any events in the
    * same transaction (ADR-009). Returns false when someone else changed it first.
    */
-  update(record: ProjectRecord, expectedVersion: number, events: ProjectEvent[]): Promise<boolean>;
+  update(record: ProjectRecord, expectedVersion: number, events: ProjectEvent[], version?: ProjectVersionEntry): Promise<boolean>;
+  versions(projectId: string): Promise<(ProjectVersionEntry & { createdAt: Date })[]>;
 }
 
 export interface DiscoveryQuery {
@@ -97,4 +107,5 @@ export interface AuthorProfileRows {
 
 export const ProjectEvents = {
   Published: "ProjectPublished",
+  MaterialEdited: "ProjectMaterialEdited",
 } as const;

@@ -13,6 +13,17 @@ export class NotifyOnEvent {
   constructor(private readonly store: NotificationStore, private readonly webUrl: string) {}
 
   async handle(event: OutboxEventLike): Promise<EmailJob[]> {
+    // Material edits go to every active candidate and the selected illustrator (SDD 10.2).
+    if (event.type === "ProjectMaterialEdited" && typeof event.payload.projectId === "string") {
+      const jobs: EmailJob[] = [];
+      for (const candidacyId of await this.store.activeCandidacies(event.payload.projectId))
+        jobs.push(...(await this.handleOne({ ...event, payload: { ...event.payload, candidacyId } })));
+      return jobs;
+    }
+    return this.handleOne(event);
+  }
+
+  private async handleOne(event: OutboxEventLike): Promise<EmailJob[]> {
     const rule = MATRIX[event.type];
     if (!rule) return [];
     const side = recipientSide(rule, event.type, event.payload);

@@ -37,6 +37,8 @@ export interface Recipient {
 export interface NotificationStore {
   /** SDD 10.2: blocked authors generate no emails to the illustrator who blocked them. */
   isBlocked(illustratorId: string, authorId: string): Promise<boolean>;
+  /** Candidacies still in the running for a project (AWAITING_RESPONSE, CONSIDERING, SELECTED). */
+  activeCandidacies(projectId: string): Promise<string[]>;
   context(payload: Record<string, unknown>): Promise<EventContext | null>;
   /** Idempotent per (event, user). */
   insert(n: { id: string; userId: string; eventId: string; type: string; title: string; link: string }): Promise<void>;

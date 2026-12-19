@@ -1,7 +1,7 @@
 import type { Prisma, PrismaClient, Tx } from "@ibm/db";
 import { writeOutbox } from "@ibm/platform";
-import type { Currency } from "@ibm/shared";
-import type { DiscoveryQuery, ProjectEvent, ProjectRecord, ProjectsStore } from "../application/ports.js";
+import { uuidv7, type Currency } from "@ibm/shared";
+import type { DiscoveryQuery, ProjectEvent, ProjectRecord, ProjectsStore, ProjectVersionEntry } from "../application/ports.js";
 
 const select = {
   id: true, authorId: true, title: true, publicSummary: true, brief: true, ageGroupId: true, genreId: true,
@@ -127,7 +127,19 @@ export class PrismaProjectsStore implements ProjectsStore {
     return rows.map(toRecord);
   }
 
-  async update(p: ProjectRecord, expectedVersion: number, events: ProjectEvent[]): Promise<boolean> {
-    return this.db.$transaction((tx) => saveProjectRow(tx, p, expectedVersion, events));
+  async update(p: ProjectRecord, expectedVersion: number, events: ProjectEvent[], version?: ProjectVersionEntry): Promise<boolean> {
+    return this.db.$transaction(async (tx) => {
+      if (!(await saveProjectRow(tx, p, expectedVersion, events))) return false;
+      if (version)
+        await tx.projectVersion.create({
+          data: { id: uuidv7(), projectId: p.id, versionNumber: version.versionNumber, snapshot: version.snapshot as object, changedFields: version.changedFields, isMaterial: version.isMaterial, editedBy: version.editedBy },
+        });
+      return true;
+    });
+  }
+
+  async versions(projectId: string) {
+    const rows = await this.db.projectVersion.findMany({ where: { projectId }, orderBy: { versionNumber: "desc" }, take: 100 });
+    return rows.map((r) => ({ versionNumber: r.versionNumber, changedFields: r.changedFields, isMaterial: r.isMaterial, editedBy: r.editedBy, snapshot: r.snapshot as Record<string, unknown>, createdAt: r.createdAt }));
   }
 }

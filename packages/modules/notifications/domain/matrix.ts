@@ -34,6 +34,7 @@ export const MATRIX: Record<string, Rule> = {
   CandidacyClosedByProject: { to: "ILLUSTRATOR", email: "IMMEDIATE", inApp: true, category: "candidacy_updates", title: (p) => `${p.otherName} closed “${p.projectTitle}”` },
   ProjectDeadlinePassed: { to: "AUTHOR", email: "IMMEDIATE", inApp: true, category: "candidacy_updates", title: (p) => `The deadline for “${p.projectTitle}” has passed: update it or close the project` },
   IllustratorReviewed: { to: "ILLUSTRATOR", email: "IMMEDIATE", inApp: true, category: null, title: (p) => p.projectTitle },
+  ProjectMaterialEdited: { to: "ILLUSTRATOR", email: "IMMEDIATE", inApp: true, category: "candidacy_updates", title: (p) => `${p.otherName} changed key details of “${p.projectTitle}”` },
   CandidacyReopened: { to: "ILLUSTRATOR", email: "IMMEDIATE", inApp: true, category: null, title: (p) => `You are back in consideration for “${p.projectTitle}”` },
 };
 
