@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { type Clock } from "@ibm/shared";
+import { NotFoundError, type Clock } from "@ibm/shared";
 import type { BucketName, ObjectStorage } from "@ibm/platform";
 import { MediaAsset } from "../domain/media-asset.js";
 import type { ImageModerationPort, ImageProcessor, MediaEvent, MediaStore, ProcessingRecord, WatermarkLookup } from "./ports.js";
@@ -52,22 +52,9 @@ export class ProcessImage {
     const base = { screeningLabels: result.labels, screenedAt: now };
 
     switch (asset.state.status) {
-      case "APPROVED": {
-        // Stage 7: publish. Attachments are never public (D-37).
-        const target: BucketName = stored.purpose === "ATTACHMENT" ? "attachments" : "public-media";
-        const prefix = `${stored.purpose.toLowerCase()}/${stored.id}/${randomBytes(12).toString("hex")}`;
-        const written = [];
-        for (const v of variants) {
-          const key = `${prefix}/${v.kind.toLowerCase()}.webp`;
-          await this.storage.put(target, key, v.body, v.contentType, target === "public-media" ? IMMUTABLE : undefined);
-          written.push({ kind: v.kind, storageKey: key, width: v.width, height: v.height, bytes: v.body.length });
-        }
-        const originalKey = `${stored.purpose.toLowerCase()}/${stored.ownerId}/${stored.id}`;
-        await this.storage.copy("quarantine", stored.quarantineKey, "originals", originalKey);
-        await this.finish(asset, version, { ...base, originalKey, variants: written });
-        await this.storage.delete("quarantine", stored.quarantineKey);
+      case "APPROVED":
+        await this.publish(stored, asset, version, variants, base);
         return;
-      }
       case "NEEDS_REVIEW":
         // Stays in quarantine until an administrator decides (FR-MOD-02).
         await this.finish(asset, version, { ...base, originalKey: null, variants: [] });
@@ -87,6 +74,51 @@ export class ProcessImage {
         await this.finish(asset, version, { ...base, originalKey: null, variants: [] });
         await this.storage.delete("quarantine", stored.quarantineKey);
     }
+  }
+
+  /** Stage 7: publish. Attachments are never public (D-37). */
+  private async publish(
+    stored: { id: string; ownerId: string; purpose: string; quarantineKey: string },
+    asset: MediaAsset,
+    version: number,
+    variants: Awaited<ReturnType<ImageProcessor["variants"]>>,
+    base: { screeningLabels: unknown; screenedAt: Date | null },
+  ): Promise<void> {
+    const target: BucketName = stored.purpose === "ATTACHMENT" ? "attachments" : "public-media";
+    const prefix = `${stored.purpose.toLowerCase()}/${stored.id}/${randomBytes(12).toString("hex")}`;
+    const written = [];
+    for (const v of variants) {
+      const key = `${prefix}/${v.kind.toLowerCase()}.webp`;
+      await this.storage.put(target, key, v.body, v.contentType, target === "public-media" ? IMMUTABLE : undefined);
+      written.push({ kind: v.kind, storageKey: key, width: v.width, height: v.height, bytes: v.body.length });
+    }
+    const originalKey = `${stored.purpose.toLowerCase()}/${stored.ownerId}/${stored.id}`;
+    await this.storage.copy("quarantine", stored.quarantineKey, "originals", originalKey);
+    await this.finish(asset, version, { ...base, originalKey, variants: written } as ProcessingRecord);
+    await this.storage.delete("quarantine", stored.quarantineKey);
+  }
+
+  /**
+   * Administrator decision on an uncertain image (FR-MOD-02): approval publishes it exactly as a
+   * safe result would; rejection deletes the quarantined file and keeps the record.
+   */
+  async review(mediaId: string, approve: boolean): Promise<"APPROVED" | "REJECTED"> {
+    const stored = await this.store.transaction((s) => s.find(mediaId));
+    const asset = stored ? MediaAsset.restore(stored) : null;
+    if (!stored || !asset) throw new NotFoundError("Image");
+    const version = asset.state.version;
+    asset.reviewed(approve);
+    // Null labels keep the stored screening labels.
+    const base = { screeningLabels: null, screenedAt: this.clock.now() };
+    if (approve) {
+      const file = await this.storage.get("quarantine", stored.quarantineKey);
+      const watermarkText = stored.purpose === "PORTFOLIO" ? await this.watermarks.watermarkTextFor(stored.ownerId) : null;
+      await this.publish(stored, asset, version, await this.images.variants(file, watermarkText ? { watermarkText } : {}), base);
+      return "APPROVED";
+    }
+    await this.finish(asset, version, { ...base, originalKey: null, variants: [] } as ProcessingRecord);
+    await this.storage.delete("quarantine", stored.quarantineKey);
+    return "REJECTED";
   }
 
   /**
