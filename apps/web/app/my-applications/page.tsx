@@ -100,7 +100,9 @@ export default function MyApplicationsPage() {
                       : `${c.source === "INVITATION" ? "Invited" : "Applied"} ${new Date(c.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}`
                   }
                   endContent={
-                    c.pendingInvitation ? (
+                    <HStack gap={2}>
+                      <Button label={`Message about ${c.projectTitle}`} size="sm" variant="secondary" href={`/messages?candidacy=${c.id}`}>Message</Button>
+                    {c.pendingInvitation ? (
                       <HStack gap={2}>
                         <Button label={`Accept invitation to ${c.projectTitle}`} size="sm" variant="primary" onClick={() => answer(c, true)}>Accept</Button>
                         <Button label={`Decline invitation to ${c.projectTitle}`} size="sm" variant="ghost" onClick={() => answer(c, false)}>Decline</Button>
@@ -109,7 +111,8 @@ export default function MyApplicationsPage() {
                       <Button label={`Withdraw from ${c.projectTitle}`} size="sm" variant="ghost" onClick={() => withdraw(c)}>Withdraw</Button>
                     ) : c.status === "SELECTED" ? (
                       <Button label={`Step back from ${c.projectTitle}`} size="sm" variant="ghost" onClick={() => stepBack(c)}>Step back</Button>
-                    ) : undefined
+                    ) : null}
+                    </HStack>
                   }
                 />
               );

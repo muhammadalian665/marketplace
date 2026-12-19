@@ -225,6 +225,45 @@ export interface UploadIntent {
   expiresInSeconds: number;
 }
 
+export interface Message {
+  id: string;
+  conversationId: string;
+  senderId: string;
+  body: string;
+  createdAt: string;
+}
+
+export interface Conversation {
+  id: string;
+  candidacyId: string;
+  projectId: string;
+  projectTitle: string;
+  me: "AUTHOR" | "ILLUSTRATOR";
+  otherParty: { userId: string; name: string };
+  readOnly: boolean;
+  canSend: boolean;
+  candidacyStatus: CandidacyStatus;
+  blocked: boolean;
+  muted?: boolean;
+}
+
+export interface ConversationListItem extends Conversation {
+  lastMessage: Message | null;
+  lastMessageAt: string | null;
+  unreadCount: number;
+}
+
+export interface AppNotification {
+  id: string;
+  type: string;
+  title: string;
+  link: string;
+  readAt: string | null;
+  createdAt: string;
+}
+
+export type EmailPreferences = Record<"candidacy_updates" | "message_emails" | "digests" | "marketing", boolean>;
+
 type Json = Record<string, unknown> | unknown[];
 
 export interface RequestOptions {
@@ -295,8 +334,24 @@ export const api = {
   declineCandidate: (id: string) => send<{ id: string; status: CandidacyStatus }>("POST", `/candidacies/${encodeURIComponent(id)}/rejection`),
   selectCandidate: (id: string) => send<{ candidacyId: string; projectId: string; projectStatus: ProjectStatus; reopened: string[] }>("POST", `/candidacies/${encodeURIComponent(id)}/selection`),
   cancelSelection: (id: string) => send<{ candidacyId: string; projectId: string; projectStatus: ProjectStatus; reopened: string[] }>("DELETE", `/candidacies/${encodeURIComponent(id)}/selection`),
-  invite: (projectId: string, illustratorId: string) => send<Candidate>("POST", `/projects/${encodeURIComponent(projectId)}/invitations`, { illustratorId }),
+  invite: (projectId: string, illustratorId: string, message: string | null = null) =>
+    send<Candidate>("POST", `/projects/${encodeURIComponent(projectId)}/invitations`, { illustratorId, message }),
   acceptInvitation: (id: string) => send<{ id: string; status: CandidacyStatus }>("POST", `/invitations/${encodeURIComponent(id)}/acceptance`),
+  notifications: () => get<{ items: AppNotification[]; unread: number }>("/me/notifications"),
+  readNotifications: () => send<void>("POST", "/me/notifications/read"),
+  emailPreferences: () => get<EmailPreferences>("/me/notification-preferences"),
+  updateEmailPreferences: (b: Partial<EmailPreferences>) => send<EmailPreferences>("PUT", "/me/notification-preferences", b),
+  conversations: (cursor?: string) => get<{ items: ConversationListItem[]; nextCursor: string | null; unreadTotal: number }>(`/conversations${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`),
+  conversation: (id: string) => get<Conversation>(`/conversations/${encodeURIComponent(id)}`),
+  messages: (id: string, before?: string) =>
+    get<{ items: Message[]; nextCursor: string | null }>(`/conversations/${encodeURIComponent(id)}/messages${before ? `?before=${encodeURIComponent(before)}` : ""}`),
+  /** The key makes a retried send safe (SDD 5.1, NFR-MSG-01). */
+  sendMessage: (id: string, body: string, idempotencyKey: string) =>
+    send<Message>("POST", `/conversations/${encodeURIComponent(id)}/messages`, { body }, { "idempotency-key": idempotencyKey }),
+  mute: (id: string, muted: boolean) => send<void>(muted ? "PUT" : "DELETE", `/conversations/${encodeURIComponent(id)}/mute`),
+  blockAuthor: (authorId: string) => send<void>("POST", "/blocks", { authorId }),
+  unblockAuthor: (authorId: string) => send<void>("DELETE", `/blocks/${encodeURIComponent(authorId)}`),
+  markRead: (id: string, messageId: string) => send<void>("PUT", `/conversations/${encodeURIComponent(id)}/read-position`, { messageId }),
   declineInvitation: (id: string) => send<{ id: string; status: CandidacyStatus }>("POST", `/invitations/${encodeURIComponent(id)}/decline`),
   revokeInvitation: (id: string) => send<{ id: string; status: CandidacyStatus }>("DELETE", `/invitations/${encodeURIComponent(id)}`),
   withdraw: (id: string) => send<{ id: string; status: CandidacyStatus }>("POST", `/candidacies/${encodeURIComponent(id)}/withdrawal`),

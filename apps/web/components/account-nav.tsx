@@ -1,12 +1,27 @@
 "use client";
 
-import { BookOpen, Compass, LogOut, Palette, Send, UserRound } from "lucide-react";
+import { Bell, BookOpen, Compass, LogOut, MessagesSquare, Palette, Send, UserRound } from "lucide-react";
+import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 import { Button } from "@astryxdesign/core/Button";
 import { Icon } from "@astryxdesign/core/Icon";
 import { HStack } from "@astryxdesign/core/Layout";
 import { TopNavItem } from "@astryxdesign/core/TopNav";
 import { api } from "@/lib/api";
 import { useMe } from "@/lib/use-me";
+
+/** Bell with the unread count; refreshed on navigation and every minute. */
+function NotificationsLink() {
+  const [unread, setUnread] = useState(0);
+  const pathname = usePathname();
+  useEffect(() => {
+    const load = () => api.notifications().then((r) => setUnread(r.unread), () => undefined);
+    void load();
+    const t = setInterval(load, 60_000);
+    return () => clearInterval(t);
+  }, [pathname]);
+  return <TopNavItem label={unread > 0 ? `Notifications (${unread})` : "Notifications"} href="/notifications" icon={<Icon icon={Bell} />} />;
+}
 
 /** Header links that follow the sign-in state. */
 export function AccountNav() {
@@ -27,6 +42,8 @@ export function AccountNav() {
       {me.role === "ILLUSTRATOR" && <TopNavItem label="Find projects" href="/projects" icon={<Icon icon={Compass} />} />}
       {me.role === "ILLUSTRATOR" && <TopNavItem label="My applications" href="/my-applications" icon={<Icon icon={Send} />} />}
       {me.role === "ILLUSTRATOR" && <TopNavItem label="My profile" href="/account/illustrator-profile" icon={<Icon icon={Palette} />} />}
+      {me.role !== "ADMINISTRATOR" && <NotificationsLink />}
+      {me.role !== "ADMINISTRATOR" && <TopNavItem label="Messages" href="/messages" icon={<Icon icon={MessagesSquare} />} />}
       <TopNavItem label={me.displayName} href="/account" icon={<Icon icon={UserRound} />} />
       <Button
         label="Sign out"

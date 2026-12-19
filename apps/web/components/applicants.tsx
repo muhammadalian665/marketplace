@@ -118,14 +118,17 @@ export function Applicants({ projectId, onProjectChanged }: { projectId: string;
                     </Text>
                   }
                   endContent={
-                    c.status === "CONSIDERING" ? (
-                      <HStack gap={2}>
-                        <Button label={`Choose ${c.illustratorName}`} size="sm" variant="primary" isDisabled={!!chosen} onClick={() => choose(c)}>Choose</Button>
-                        <Button label={`Decline ${c.illustratorName}`} size="sm" variant="ghost" onClick={() => decline(c)}>Decline</Button>
-                      </HStack>
-                    ) : c.pendingInvitation ? (
-                      <Button label={`Revoke invitation to ${c.illustratorName}`} size="sm" variant="ghost" onClick={() => revoke(c)}>Revoke</Button>
-                    ) : undefined
+                    <HStack gap={2}>
+                      <Button label={`Message ${c.illustratorName}`} size="sm" variant="secondary" href={`/messages?candidacy=${c.id}`}>Message</Button>
+                      {c.status === "CONSIDERING" ? (
+                        <>
+                          <Button label={`Choose ${c.illustratorName}`} size="sm" variant="primary" isDisabled={!!chosen} onClick={() => choose(c)}>Choose</Button>
+                          <Button label={`Decline ${c.illustratorName}`} size="sm" variant="ghost" onClick={() => decline(c)}>Decline</Button>
+                        </>
+                      ) : c.pendingInvitation ? (
+                        <Button label={`Revoke invitation to ${c.illustratorName}`} size="sm" variant="ghost" onClick={() => revoke(c)}>Revoke</Button>
+                      ) : null}
+                    </HStack>
                   }
                 />
               );
