@@ -19,6 +19,7 @@ import { describeError, FormMessage } from "@/components/form";
 import { ProjectForm } from "@/components/project-form";
 import { ApplyPanel } from "@/components/apply-panel";
 import { Applicants } from "@/components/applicants";
+import { FavouriteButton } from "@/components/favourite-button";
 import { formatDate, PROJECT_STATUS, topLevelFields } from "@/lib/project-labels";
 
 const preLine: CSSProperties = { whiteSpace: "pre-line" };
@@ -125,6 +126,7 @@ function ProjectView() {
           <Text color="secondary">A picture-book project by {teaser.authorName}</Text>
         </VStack>
         <Overview p={teaser} names={names} cta={<TeaserPrompt />} />
+        <FavouriteButton targetId={teaser.id} forRole="ILLUSTRATOR" name={teaser.title} />
         {teaser.access === "full" && <ApplyPanel projectId={teaser.id} title={teaser.title} />}
       </VStack>
     );

@@ -264,6 +264,13 @@ export interface AppNotification {
 
 export type EmailPreferences = Record<"candidacy_updates" | "message_emails" | "digests" | "marketing", boolean>;
 
+export interface Favourite {
+  targetType: "ILLUSTRATOR" | "PROJECT";
+  targetId: string;
+  label: string;
+  createdAt: string;
+}
+
 type Json = Record<string, unknown> | unknown[];
 
 export interface RequestOptions {
@@ -339,6 +346,9 @@ export const api = {
   invite: (projectId: string, illustratorId: string, message: string | null = null) =>
     send<Candidate>("POST", `/projects/${encodeURIComponent(projectId)}/invitations`, { illustratorId, message }),
   acceptInvitation: (id: string) => send<{ id: string; status: CandidacyStatus }>("POST", `/invitations/${encodeURIComponent(id)}/acceptance`),
+  favourites: () => get<{ items: Favourite[] }>("/me/favourites"),
+  favourite: (targetId: string) => send<void>("PUT", `/me/favourites/${encodeURIComponent(targetId)}`),
+  unfavourite: (targetId: string) => send<void>("DELETE", `/me/favourites/${encodeURIComponent(targetId)}`),
   notifications: () => get<{ items: AppNotification[]; unread: number }>("/me/notifications"),
   readNotifications: () => send<void>("POST", "/me/notifications/read"),
   emailPreferences: () => get<EmailPreferences>("/me/notification-preferences"),

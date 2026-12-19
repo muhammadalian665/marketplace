@@ -11,6 +11,7 @@ import { Token } from "@astryxdesign/core/Token";
 import { formatMoney, type PublicIllustrator } from "@/lib/api";
 import { serverGet } from "@/lib/server-api";
 import { InvitePanel } from "@/components/invite-panel";
+import { FavouriteButton } from "@/components/favourite-button";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -110,6 +111,7 @@ export default async function IllustratorPage({ params }: Props) {
           </VStack>
         </Card>
 
+        <FavouriteButton targetId={p.id} forRole="AUTHOR" name={p.displayName} />
         <InvitePanel illustratorId={p.id} illustratorName={p.displayName} />
       </VStack>
     </Center>
