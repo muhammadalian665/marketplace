@@ -31,12 +31,14 @@ export function AccountNav() {
     return (
       <HStack gap={2} vAlign="center">
         <TopNavItem label="Find projects" href="/projects" icon={<Icon icon={Compass} />} />
+        <TopNavItem label="Find illustrators" href="/illustrators" icon={<Icon icon={Palette} />} />
         <TopNavItem label="Sign in" href="/sign-in" />
         <Button label="Join" variant="primary" href="/register" />
       </HStack>
     );
   return (
     <HStack gap={2} vAlign="center">
+      {me.role === "AUTHOR" && <TopNavItem label="Find illustrators" href="/illustrators" icon={<Icon icon={Compass} />} />}
       {me.role === "AUTHOR" && <TopNavItem label="My projects" href="/my-projects" icon={<Icon icon={BookOpen} />} />}
       {me.role === "AUTHOR" && <TopNavItem label="My profile" href="/account/author-profile" icon={<Icon icon={Palette} />} />}
       {me.role === "ILLUSTRATOR" && <TopNavItem label="Find projects" href="/projects" icon={<Icon icon={Compass} />} />}

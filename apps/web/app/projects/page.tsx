@@ -20,7 +20,7 @@ export const metadata: Metadata = {
   description: "Children's book projects looking for an illustrator: style, age group, budget and delivery date.",
 };
 
-type Search = { styleId?: string; genreId?: string; ageGroupId?: string; cursor?: string };
+type Search = { styleId?: string; genreId?: string; ageGroupId?: string; q?: string; cursor?: string };
 const UUID = /^[0-9a-f-]{36}$/i;
 
 /** Public project discovery, server-rendered for search engines (FR-PROJ-04, ADR-003). */
@@ -28,6 +28,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
   const sp = await searchParams;
   const q = new URLSearchParams({ limit: "24" });
   for (const k of ["styleId", "genreId", "ageGroupId"] as const) if (sp[k] && UUID.test(sp[k]!)) q.set(k, sp[k]!);
+  if (sp.q?.trim()) q.set("q", sp.q.trim().slice(0, 100));
   if (sp.cursor) q.set("cursor", sp.cursor);
 
   const [list, styles, genres, ageGroups] = await Promise.all([
