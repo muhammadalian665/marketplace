@@ -12,7 +12,9 @@ import { mediaOutboxHandler, registerMediaJobs } from "./media.jobs.js";
 import { registerCandidacyJobs } from "./candidacy.jobs.js";
 import { ExpireInvitations, PrismaCandidacyStore } from "@ibm/modules/candidacy";
 import { OutboxRelayLoop } from "./outbox-relay.loop.js";
-import { BOSS, CONFIG, EXPIRE_INVITATIONS, OUTBOX_HANDLERS, PRISMA, PROCESS_IMAGE } from "./tokens.js";
+import { DeliverEmail, LocalEmailSender, MessageEmailRule, NotifyOnEvent, PostmarkEmailSender, PrismaMessageEmailStore, PrismaNotificationStore } from "@ibm/modules/notifications";
+import { notificationsOutboxHandler, registerNotificationJobs } from "./notifications.jobs.js";
+import { BOSS, CONFIG, DELIVER_EMAIL, EXPIRE_INVITATIONS, MESSAGE_EMAILS, OUTBOX_HANDLERS, PRISMA, PROCESS_IMAGE } from "./tokens.js";
 
 class OutboxRelayService implements OnApplicationBootstrap, OnApplicationShutdown {
   private readonly logger = new Logger("OutboxRelay");
@@ -45,6 +47,8 @@ class JobQueueService implements OnApplicationBootstrap, OnApplicationShutdown {
     @Inject(BOSS) private readonly boss: PgBoss,
     @Inject(PROCESS_IMAGE) private readonly processImage: ProcessImage,
     @Inject(EXPIRE_INVITATIONS) private readonly expireInvitations: ExpireInvitations,
+    @Inject(DELIVER_EMAIL) private readonly deliverEmail: DeliverEmail,
+    @Inject(MESSAGE_EMAILS) private readonly messageEmails: MessageEmailRule,
   ) {
     boss.on("error", (e) => this.logger.error(e.message));
   }
@@ -54,6 +58,7 @@ class JobQueueService implements OnApplicationBootstrap, OnApplicationShutdown {
     await ensureSchedules(this.boss);
     await registerMediaJobs(this.boss, this.processImage, (e) => this.logger.error(e instanceof Error ? e.message : "process-image failed"));
     await registerCandidacyJobs(this.boss, this.expireInvitations);
+    await registerNotificationJobs(this.boss, this.deliverEmail, this.messageEmails);
   }
 
   async onApplicationShutdown(): Promise<void> {
@@ -72,12 +77,16 @@ export class WorkerModule {
           { rejectConfidence: c.MODERATION_REJECT_CONFIDENCE, reviewConfidence: c.MODERATION_REVIEW_CONFIDENCE },
         )
       : new LocalModeration();
+    const notificationStore = new PrismaNotificationStore(deps.db);
+    const messageEmails = new MessageEmailRule(new PrismaMessageEmailStore(deps.db), c.PUBLIC_WEB_URL);
+    const notify = new NotifyOnEvent(notificationStore, c.PUBLIC_WEB_URL);
+    const sender = c.POSTMARK_TOKEN ? new PostmarkEmailSender(c.POSTMARK_TOKEN, c.EMAIL_FROM) : new LocalEmailSender();
     return {
       module: WorkerModule,
       providers: [
         { provide: CONFIG, useValue: deps.config },
         { provide: PRISMA, useValue: deps.db },
-        { provide: OUTBOX_HANDLERS, useValue: [mediaOutboxHandler(boss), ...(deps.outboxHandlers ?? [])] },
+        { provide: OUTBOX_HANDLERS, useValue: [mediaOutboxHandler(boss), notificationsOutboxHandler(boss, notify, messageEmails), ...(deps.outboxHandlers ?? [])] },
         { provide: CLOCK, useValue: systemClock },
         {
           provide: PROCESS_IMAGE,
@@ -91,6 +100,8 @@ export class WorkerModule {
           inject: [CLOCK],
           useFactory: (clock: Clock) => new ExpireInvitations(new PrismaCandidacyStore(deps.db), clock),
         },
+        { provide: DELIVER_EMAIL, inject: [CLOCK], useFactory: (clock: Clock) => new DeliverEmail(notificationStore, sender, clock) },
+        { provide: MESSAGE_EMAILS, useValue: messageEmails },
         { provide: BOSS, useValue: boss },
         JobQueueService,
         OutboxRelayService,
