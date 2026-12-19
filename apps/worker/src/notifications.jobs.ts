@@ -1,7 +1,7 @@
 import { Logger } from "@nestjs/common";
 import type PgBoss from "pg-boss";
 import type { OutboxHandler } from "@ibm/platform";
-import { MESSAGE_EMAIL_DELAY_SECONDS, type DeliverEmail, type EmailJob, type MessageEmailRule, type NotifyOnEvent } from "@ibm/modules/notifications";
+import { MESSAGE_EMAIL_DELAY_SECONDS, type DailyDigest, type DeliverEmail, type EmailJob, type MessageEmailRule, type NotifyOnEvent } from "@ibm/modules/notifications";
 import { JOBS } from "./jobs.js";
 
 const logger = new Logger("Notifications");
@@ -25,7 +25,11 @@ export function notificationsOutboxHandler(boss: PgBoss, notify: NotifyOnEvent, 
   };
 }
 
-export async function registerNotificationJobs(boss: PgBoss, deliver: DeliverEmail, messages: MessageEmailRule): Promise<void> {
+export async function registerNotificationJobs(boss: PgBoss, deliver: DeliverEmail, messages: MessageEmailRule, digest?: DailyDigest): Promise<void> {
+  if (digest)
+    await boss.work(JOBS.dailyDigest, { batchSize: 1 }, async () => {
+      for (const job of await digest.jobs(new Date())) await boss.send(JOBS.sendEmail, job, { singletonKey: job.key });
+    });
   await boss.work<EmailJob>(JOBS.sendEmail, { batchSize: 1 }, async ([job]) => {
     if (job) await deliver.run(job.data);
   });

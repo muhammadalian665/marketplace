@@ -14,6 +14,7 @@ export const JOBS = {
   retentionSweep: "retention-sweep",
   mediaReconciliation: "media-reconciliation",
   sessionCleanup: "session-cleanup",
+  dailyDigest: "daily-digest",
 } as const;
 export type JobName = (typeof JOBS)[keyof typeof JOBS];
 
@@ -21,6 +22,7 @@ export const SCHEDULES: { name: JobName; cron: string }[] = [
   { name: JOBS.expireInvitations, cron: "*/5 * * * *" },
   { name: JOBS.accountErasure, cron: "*/5 * * * *" },
   { name: JOBS.dataExport, cron: "* * * * *" },
+  { name: JOBS.dailyDigest, cron: "0 7 * * *" },
   { name: JOBS.deadlineCheck, cron: "0 6 * * *" },
   { name: JOBS.fxRefresh, cron: "0 1 * * *" },
   { name: JOBS.searchImpressionsRollup, cron: "0 * * * *" },

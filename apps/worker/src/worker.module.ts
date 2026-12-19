@@ -13,7 +13,7 @@ import { PrismaRestrictedMediaStore, RestrictedMediaHandler } from "@ibm/modules
 import { registerCandidacyJobs } from "./candidacy.jobs.js";
 import { ExpireInvitations, PrismaCandidacyStore } from "@ibm/modules/candidacy";
 import { OutboxRelayLoop } from "./outbox-relay.loop.js";
-import { DeliverEmail, LocalEmailSender, MessageEmailRule, NotifyOnEvent, PostmarkEmailSender, PrismaMessageEmailStore, PrismaNotificationStore } from "@ibm/modules/notifications";
+import { DailyDigest, DeliverEmail, LocalEmailSender, MessageEmailRule, NotifyOnEvent, PostmarkEmailSender, PrismaMessageEmailStore, PrismaNotificationStore } from "@ibm/modules/notifications";
 import { notificationsOutboxHandler, registerNotificationJobs } from "./notifications.jobs.js";
 import { DeadlineReminders, PrismaDeadlineReminderStore } from "@ibm/modules/projects";
 import { registerProjectJobs } from "./projects.jobs.js";
@@ -73,7 +73,7 @@ class JobQueueService implements OnApplicationBootstrap, OnApplicationShutdown {
     await ensureSchedules(this.boss);
     await registerMediaJobs(this.boss, this.processImage, (e) => this.logger.error(e instanceof Error ? e.message : "process-image failed"));
     await registerCandidacyJobs(this.boss, this.expireInvitations);
-    await registerNotificationJobs(this.boss, this.deliverEmail, this.messageEmails);
+    await registerNotificationJobs(this.boss, this.deliverEmail, this.messageEmails, new DailyDigest(new PrismaNotificationStore(this.db), this.config.PUBLIC_WEB_URL));
     await registerProjectJobs(this.boss, this.deadlineReminders);
     await registerPrivacyJobs(this.boss, this.accountErasure, this.dataExports, this.retention);
     await registerDiscoveryJobs(this.boss, this.db, this.config.OXR_APP_ID);

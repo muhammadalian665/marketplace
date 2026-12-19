@@ -9,6 +9,13 @@ export const MARKETING_WORDING_VERSION = "2026-12";
 export class PrismaNotificationStore implements NotificationStore {
   constructor(private readonly db: PrismaClient) {}
 
+  async digestItems(types: string[], since: Date): Promise<{ userId: string; titles: string[] }[]> {
+    const rows = await this.db.notification.findMany({ where: { type: { in: types }, createdAt: { gte: since } }, orderBy: { createdAt: "asc" }, select: { userId: true, payload: true } });
+    const by = new Map<string, string[]>();
+    for (const r of rows) by.set(r.userId, [...(by.get(r.userId) ?? []), String((r.payload as { title?: string }).title ?? "")]);
+    return [...by].map(([userId, titles]) => ({ userId, titles }));
+  }
+
   async activeCandidacies(projectId: string): Promise<string[]> {
     return (await this.db.candidacy.findMany({ where: { projectId, status: { in: ["AWAITING_RESPONSE", "CONSIDERING", "SELECTED"] } }, select: { id: true } })).map((c) => c.id);
   }

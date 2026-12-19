@@ -8,3 +8,4 @@ export { PostmarkEmailSender, LocalEmailSender } from "./infrastructure/email-se
 export { NotificationsModule } from "./infrastructure/notifications.module.js";
 export * from "./application/message-email-rule.js";
 export { PrismaMessageEmailStore } from "./infrastructure/prisma-message-email-store.js";
+export * from "./application/daily-digest.js";

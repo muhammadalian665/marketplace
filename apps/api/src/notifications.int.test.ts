@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
 import { randomUUID } from "node:crypto";
-import { DeliverEmail, LocalEmailSender, MessageEmailRule, NotifyOnEvent, PrismaMessageEmailStore, PrismaNotificationStore } from "@ibm/modules/notifications";
+import { DailyDigest, DeliverEmail, LocalEmailSender, MessageEmailRule, NotifyOnEvent, PrismaMessageEmailStore, PrismaNotificationStore } from "@ibm/modules/notifications";
 import { systemClock } from "@ibm/shared";
 import { DeadlineReminders, PrismaDeadlineReminderStore } from "@ibm/modules/projects";
 import { createApp } from "./app.js";
@@ -137,5 +137,17 @@ run("notifications: matrix, in-app list, email suppression and preferences, unre
     expect(jobs[0]).toMatchObject({ userId: author.userId, subject: expect.stringContaining("deadline") });
     const ill = await illustrator();
     expect((await invite(author.cookie, projectId, ill.userId)).statusCode).toBe(409);
+  });
+
+  it("sends an expired invitation by the daily digest, not at once (SDD 10.2)", async () => {
+    const projectId = await project();
+    const ill = await illustrator();
+    const cand = (await invite(author.cookie, projectId, ill.userId)).json();
+    const fake = { id: randomUUID(), type: "InvitationExpired", payload: { candidacyId: cand.id, projectId } };
+    expect(await new NotifyOnEvent(store(), "http://web.test").handle(fake)).toEqual([]);
+    const jobs = await new DailyDigest(store(), "http://web.test").jobs(new Date());
+    const mine = jobs.find((j) => j.userId === author.userId);
+    expect(mine).toMatchObject({ category: "digests", key: expect.stringMatching(/^digest:/) });
+    expect(mine!.text).toContain("expired");
   });
 });
