@@ -1,10 +1,12 @@
-import { Body, Controller, Delete, Get, HttpCode, Inject, Post, UseGuards } from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpCode, Inject, Param, ParseUUIDPipe, Post, UseGuards } from "@nestjs/common";
 import { z } from "zod";
 import { parseInput } from "@ibm/platform";
 import { CurrentPrincipal, SessionGuard, type Principal } from "../../identity/index.js";
 import { AccountDeletion } from "../application/deletion.js";
+import { DataExports } from "../application/data-export.js";
 
 export const ACCOUNT_DELETION = Symbol.for("ibm.privacy.AccountDeletion");
+export const DATA_EXPORTS = Symbol.for("ibm.privacy.DataExports");
 
 const deletionSchema = z.object({ erasure: z.boolean().optional() }).strict();
 
@@ -12,7 +14,23 @@ const deletionSchema = z.object({ erasure: z.boolean().optional() }).strict();
 @Controller("me")
 @UseGuards(SessionGuard)
 export class PrivacyController {
-  constructor(@Inject(ACCOUNT_DELETION) private readonly deletion: AccountDeletion) {}
+  constructor(
+    @Inject(ACCOUNT_DELETION) private readonly deletion: AccountDeletion,
+    @Inject(DATA_EXPORTS) private readonly exports: DataExports,
+  ) {}
+
+  /** FR-PRIV-01: POST /me/data-exports; the worker prepares it. */
+  @Post("data-exports")
+  @HttpCode(202)
+  requestExport(@CurrentPrincipal() p: Principal) {
+    return this.exports.request(p.userId);
+  }
+
+  @Get("data-exports/:id")
+  async getExport(@CurrentPrincipal() p: Principal, @Param("id", ParseUUIDPipe) id: string) {
+    const r = await this.exports.get(p.userId, id);
+    return { ...r, expiresAt: r.expiresAt?.toISOString() ?? null };
+  }
 
   @Get("deletion-request")
   async status(@CurrentPrincipal() p: Principal) {
