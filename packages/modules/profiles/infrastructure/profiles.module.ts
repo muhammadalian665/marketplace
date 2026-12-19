@@ -1,6 +1,10 @@
+import { ReviewQueue } from "../application/review-queue.js";
+import { REVIEW_QUEUE, ReviewQueueController } from "../interface/review-queue.controller.js";
+import { PrismaReviewQueue } from "./prisma-review-queue.js";
 import { Module } from "@nestjs/common";
 import type { PrismaClient } from "@ibm/db";
-import { PRISMA, writeOutbox } from "@ibm/platform";
+import { CLOCK, PRISMA, writeOutbox } from "@ibm/platform";
+import type { Clock } from "@ibm/shared";
 import { AdministrationModule, REFERENCE_DATA, type ReferenceData } from "../../administration/index.js";
 import { IdentityModule, PrismaIdentityStore, PublicAccounts } from "../../identity/index.js";
 import { PublicIllustrators } from "../application/public-illustrators.js";
@@ -16,8 +20,13 @@ import { PrismaProfilesStore } from "./prisma-profiles-store.js";
 
 @Module({
   imports: [IdentityModule, AdministrationModule, MediaModule],
-  controllers: [AuthorProfileController, IllustratorProfileController, PortfolioController, IllustratorsController],
+  controllers: [AuthorProfileController, IllustratorProfileController, PortfolioController, IllustratorsController, ReviewQueueController],
   providers: [
+    {
+      provide: REVIEW_QUEUE,
+      inject: [PRISMA, CLOCK],
+      useFactory: (db: PrismaClient, clock: Clock) => new ReviewQueue(new PrismaReviewQueue(db), clock),
+    },
     {
       provide: AUTHOR_PROFILES,
       inject: [PRISMA, MEDIA_CATALOG],

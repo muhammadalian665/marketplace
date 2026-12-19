@@ -22,10 +22,10 @@ export class NotifyOnEvent {
     const userId = side === "AUTHOR" ? ctx.authorId : ctx.illustratorId;
     const otherName = side === "AUTHOR" ? ctx.illustratorName : ctx.authorName;
     const title = rule.title({ projectTitle: ctx.projectTitle, otherName });
-    const link = side === "AUTHOR" ? `/projects/${ctx.projectId}` : "/my-applications";
+    const link = event.type === "IllustratorReviewed" ? "/account/illustrator-profile" : side === "AUTHOR" ? `/projects/${ctx.projectId}` : "/my-applications";
     if (rule.inApp) await this.store.insert({ id: uuidv7(), userId, eventId: event.id, type: event.type, title, link });
     if (rule.email !== "IMMEDIATE") return [];
-    if (side === "ILLUSTRATOR" && (await this.store.isBlocked(ctx.illustratorId, ctx.authorId))) return [];
+    if (side === "ILLUSTRATOR" && ctx.authorId && (await this.store.isBlocked(ctx.illustratorId, ctx.authorId))) return [];
     return [{
       key: `${event.id}:${userId}`,
       userId,

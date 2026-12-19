@@ -15,6 +15,13 @@ export class PrismaNotificationStore implements NotificationStore {
 
   async context(payload: Record<string, unknown>): Promise<EventContext | null> {
     const candidacyId = typeof payload.candidacyId === "string" ? payload.candidacyId : null;
+    if (!candidacyId && typeof payload.illustratorId === "string" && typeof payload.decision === "string") {
+      // Review outcome (FR-PROF-04): the title carries the decision and any reason.
+      const title = payload.decision === "APPROVED"
+        ? "Your illustrator profile was approved: authors can now find and invite you"
+        : `Your illustrator profile needs changes: ${String(payload.reason ?? "")}`;
+      return { projectId: "", projectTitle: title, authorId: "", authorName: "", illustratorId: payload.illustratorId, illustratorName: "" };
+    }
     if (!candidacyId) {
       // Project events with no candidacy concern the author only.
       const projectId = typeof payload.projectId === "string" ? payload.projectId : null;
